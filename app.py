@@ -4,10 +4,22 @@ setup()
 
 from nicegui import ui
 import sys
+from src.utils.css import load_css
+from src.components.layout import Layout
+from src.components.videos import Videos
+
+
 
 @ui.page("/")
 def index() -> None:
-    ui.label("Hello World! frm")
+    main()
+
+
+@ui.refreshable
+def main():
+    load_css()
+    ui.query(".nicegui-content").classes("p-0 gap-0")
+    Layout(videos=Videos)
 
 
 if __name__ in {"__main__", "__mp_main__"}:

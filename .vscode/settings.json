@@ -1,0 +1,12 @@
+{
+  "tailwindCSS.includeLanguages": {
+    "python": "javascript"
+  },
+  "editor.quickSuggestions": {
+    "strings": "on"
+  },
+  "tailwindCSS.experimental.classRegex": [
+    ["\\.classes\\(([^)]*)\\)", "'([^']*)'"],
+    ["\\.classes\\(([^)]*)\\)", "\"([^\"]*)\""]
+  ]
+}
