@@ -9,7 +9,7 @@ class DataKeys:
     def _init(self) -> None:
         return None
 
-DATA: dict[str, Any | None] = {
+STRUCT: dict[str, Any | None] = {
     "file": None,
     "transcribe": []
 }

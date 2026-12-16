@@ -116,7 +116,6 @@ def install_torch_cuda(venv_python: Path) -> None:
         check=True,
     )
 
-
 def setup() -> Path:
     base_dir = get_app_dir()
     venv_dir = base_dir / ENV_NAME
@@ -157,4 +156,5 @@ def setup() -> Path:
         print("SETUP COMPLETED")
 
     attach_venv(site_packages, venv_dir)
+
     return site_packages

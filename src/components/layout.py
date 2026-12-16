@@ -2,10 +2,14 @@ from nicegui import ui
 from collections.abc import Callable
 from typing import Any
 
+type ElementCallable = Callable[[], Any] | None
+
 
 class Layout(ui.splitter):
 
-    def __init__(self, videos: Callable[[], Any] | None = None):
+    def __init__(
+        self, videos: ElementCallable = None, transcribe: ElementCallable = None
+    ):
         super().__init__(value=15)
         self.classes("w-full h-screen")
 
@@ -18,7 +22,8 @@ class Layout(ui.splitter):
                 spl.classes("w-full h-full")
 
                 with spl.before:
-                    ui.label("Transcribe").classes("p-2 font-bold")
+                    if transcribe:
+                        self.transcribe_comp = transcribe()
 
                 with ui.splitter(value=50, horizontal=True) as spl1:
                     spl1.classes("w-full h-full")

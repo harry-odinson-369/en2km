@@ -1,0 +1,89 @@
+from pathlib import Path
+
+from typing import Optional
+import wave
+import numpy as np
+from datetime import datetime
+from faster_whisper import WhisperModel
+from pydub import AudioSegment
+import src.utils.path as pathutils
+
+whisper: Optional[WhisperModel] = None
+
+
+def warmup():
+    global whisper
+
+    if whisper is not None:
+        return whisper
+
+    whisper = WhisperModel(
+        str(pathutils.get_stt_model_dir()), device="cuda", compute_type="float16"
+    )
+
+    return whisper
+
+
+def transcribe(
+    audiofile: str | Path,
+    language: str = "en",
+    vad_filter: bool = True,
+    vad_parameters: dict = dict(min_silence_duration_ms=400),
+    output_dir: Optional[str | Path] = None,
+):
+    if whisper is None:
+        raise RuntimeError("warmup must be called before transcribe!")
+
+    audio_path = pathutils.validate_file_path(audiofile)
+
+    if audio_path is None:
+        raise FileNotFoundError(f"File does not exist: {audiofile}")
+
+    with wave.open(str(audio_path), "rb") as wf:
+        sr = wf.getframerate()
+        channels = wf.getnchannels()
+        frames = wf.readframes(wf.getnframes())
+
+    audio_np = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+    if channels > 1:
+        audio_np = audio_np.reshape(-1, channels).mean(axis=1)
+
+    if sr != 16000:
+        vocals_16k = (
+            AudioSegment.from_wav(str(audio_path)).set_frame_rate(16000).set_channels(1)
+        )
+        audio_np = (
+            np.array(vocals_16k.get_array_of_samples(), dtype=np.float32) / 32768.0
+        )
+
+    results, _ = whisper.transcribe(
+        audio_np,
+        language=language,
+        vad_filter=vad_filter,
+        vad_parameters=vad_parameters,
+    )
+
+    segments = list(results)
+    mapped: dict[int, dict[str, object]] = {}
+    vocals_audio = AudioSegment.from_wav(audio_path)
+
+    output = Path(output_dir or pathutils.get_default_output_dir()).joinpath("ref_wavs")
+
+    for i, seg in enumerate(segments):
+        start_ms = seg.start * 1000
+        end_ms = seg.end * 1000
+        ref_path = str(output.joinpath(f"ref_{i}.wav"))
+        vocals_audio[start_ms:end_ms].export(ref_path, format="wav")
+
+        mapped[i] = {
+            "index": i,
+            "start_sec": seg.start,
+            "end_sec": seg.end,
+            "duration_sec": round(seg.end - seg.start, 2),
+            "ref_wav_file": ref_path,
+            "ref_wav_dir": output,
+            "text": seg.text.strip(),
+            "target": "",
+        }
+
+    return mapped
