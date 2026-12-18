@@ -3,10 +3,10 @@ from pathlib import Path
 from typing import Optional
 import wave
 import numpy as np
-from datetime import datetime
 from faster_whisper import WhisperModel
 from pydub import AudioSegment
 import src.utils.path as pathutils
+from src.core.models import Transcribe
 
 whisper: Optional[WhisperModel] = None
 
@@ -64,10 +64,11 @@ def transcribe(
     )
 
     segments = list(results)
-    mapped: dict[int, dict[str, object]] = {}
+    mapped: dict[int, Transcribe] = {}
     vocals_audio = AudioSegment.from_wav(audio_path)
 
     output = Path(output_dir or pathutils.get_default_output_dir()).joinpath("ref_wavs")
+    output.mkdir(parents=True, exist_ok=True)
 
     for i, seg in enumerate(segments):
         start_ms = seg.start * 1000
@@ -75,15 +76,14 @@ def transcribe(
         ref_path = str(output.joinpath(f"ref_{i}.wav"))
         vocals_audio[start_ms:end_ms].export(ref_path, format="wav")
 
-        mapped[i] = {
-            "index": i,
-            "start_sec": seg.start,
-            "end_sec": seg.end,
-            "duration_sec": round(seg.end - seg.start, 2),
-            "ref_wav_file": ref_path,
-            "ref_wav_dir": output,
-            "text": seg.text.strip(),
-            "target": "",
-        }
+        mapped[i] = Transcribe(
+            index=i,
+            start_sec=seg.start,
+            end_sec=seg.end,
+            duration_sec=round(seg.end - seg.start, 2),
+            ref_wav_path=ref_path,
+            text=seg.text.strip(),
+            target="",
+        )
 
     return mapped

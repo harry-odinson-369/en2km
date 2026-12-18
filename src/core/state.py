@@ -1,17 +1,13 @@
-from typing import Any
-from pathlib import Path
+from src.core.models import Video
+
+videos: dict[str, Video] = {}
+
+current_video: Video | None = None
 
 
-class DataKeys:
-    file: str = "file"
-    transcribe: str = "transcribe"
-
-    def _init(self) -> None:
-        return None
-
-STRUCT: dict[str, Any | None] = {
-    "file": None,
-    "transcribe": []
-}
-
-VIDEOS: set[Path] = set()
+def get_current_video() -> Video:
+    return (
+        videos[current_video.key]
+        if current_video is not None and current_video.key in videos
+        else Video(key="___", path="")
+    )

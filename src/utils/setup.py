@@ -123,10 +123,11 @@ def setup() -> Path:
     venv_python = venv_dir / "Scripts" / "python.exe"
 
     if os.environ.get("EN2KM_SETUP_DONE") == "1":
+        attach_venv(site_packages, venv_dir)
         return site_packages
 
     os.environ["EN2KM_SETUP_DONE"] = "1"
-    print("SETTING UP")
+    print("LOADING UP")
 
     if not site_packages.is_dir():
         print(f"Creating virtual environment in {venv_dir}...")
@@ -153,7 +154,7 @@ def setup() -> Path:
             check=True,
         )
     else:
-        print("SETUP COMPLETED")
+        print("LOADING COMPLETED")
 
     attach_venv(site_packages, venv_dir)
 
