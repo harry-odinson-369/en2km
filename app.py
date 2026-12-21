@@ -2,12 +2,23 @@ from src.utils.setup import setup
 
 setup()
 
-from nicegui import ui
-import sys
-from src.utils.css import load_css
+from nicegui import ui, app
+
+from src.services.file import register_file_serve
+import src.utils.css as css
+from src.js.loader import register_files_assets, register_wavform_js
+
 from src.components.layout import Layout
-from src.components.videos import videos_ui
-from src.components.transcribe import Transcribe
+from src.components.layout_videos import videos_ui
+from src.components.layout_transcribes import transcribe_ui
+from src.components.layout_texts import text_preview_ui
+from src.components.layout_audios import audio_preview_ui
+from src.components.layout_video import video_preview_ui
+from src.components.layout_actions import actions_row
+
+register_file_serve(app)
+register_files_assets(app)
+register_wavform_js()
 
 @ui.page("/")
 def index() -> None:
@@ -16,13 +27,22 @@ def index() -> None:
 
 @ui.refreshable
 def main():
-    load_css()
+    ui.dark_mode(value=True)
+    css.load_css()
     ui.query(".nicegui-content").classes("p-0 gap-0")
-    Layout(videos=videos_ui, transcribe=Transcribe)
+    Layout(
+        videos=videos_ui,
+        transcribes=transcribe_ui,
+        texts=text_preview_ui,
+        audios=audio_preview_ui,
+        video=video_preview_ui,
+        actions=actions_row
+    )
 
 
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(
         title="DUB Studio",
-        reload=not getattr(sys, "frozen", False),
+        reload=True,
     )
+

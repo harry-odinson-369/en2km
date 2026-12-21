@@ -6,7 +6,7 @@ import numpy as np
 from faster_whisper import WhisperModel
 from pydub import AudioSegment
 import src.utils.path as pathutils
-from src.core.models import Transcribe
+from src.models.transcribe import Transcribe
 
 whisper: Optional[WhisperModel] = None
 
@@ -82,7 +82,10 @@ def transcribe(
             end_sec=seg.end,
             duration_sec=round(seg.end - seg.start, 2),
             ref_wav_path=ref_path,
+            res_wav_path=None,
             text=seg.text.strip(),
+            video_key="",
+            control="",
             target="",
         )
 

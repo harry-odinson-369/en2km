@@ -127,7 +127,7 @@ def setup() -> Path:
         return site_packages
 
     os.environ["EN2KM_SETUP_DONE"] = "1"
-    print("LOADING UP")
+    print("LOADING...")
 
     if not site_packages.is_dir():
         print(f"Creating virtual environment in {venv_dir}...")
@@ -154,7 +154,7 @@ def setup() -> Path:
             check=True,
         )
     else:
-        print("LOADING COMPLETED")
+        print("PLEASE WAIT...")
 
     attach_venv(site_packages, venv_dir)
 

@@ -1,103 +1,8 @@
+from src.models.event import EventArgs
+from src.models.transcribe import Transcribe
+from typing import Any
 import json
-from typing import Any, Optional
 from src.utils.utils import to_key
-
-
-class EventArgs:
-    state: str = "idle"
-    step: str = "unknown"
-    error: Optional[str] = None
-    data: Optional[Any] = None
-
-    def __init__(
-        self,
-        state: str = "idle",
-        step: str = "unknown",
-        error: Optional[str] = None,
-        data: Optional[Any] = None,
-    ) -> None:
-        self.state = state
-        self.step = step
-        self.error = error
-        self.data = data
-
-
-class Transcribe:
-    index: int
-    start_sec: float
-    end_sec: float
-    duration_sec: float
-    ref_wav_path: str
-    text: str
-    target: str
-
-    def __init__(
-        self,
-        index: int,
-        start_sec: float,
-        end_sec: float,
-        duration_sec: float,
-        ref_wav_path: str,
-        text: str,
-        target: str,
-    ):
-        self.index = index
-        self.start_sec = start_sec
-        self.end_sec = end_sec
-        self.duration_sec = duration_sec
-        self.ref_wav_path = ref_wav_path
-        self.text = text
-        self.target = target
-
-    @staticmethod
-    def parse(source: dict[str, Any] | str):
-        data: dict[str, Any] = {}
-        if isinstance(source, str):
-            data = json.loads(source)
-        elif isinstance(source, dict):
-            data = source
-        else:
-            raise TypeError(f"Expected dict or JSON str, got {type(source).__name__}")
-
-        start_sec = float(data.get("start_sec", 0.0))
-        end_sec = float(data.get("end_sec", 0.0))
-        duration_raw = data.get("duration_sec")
-        duration_sec = (
-            float(duration_raw)
-            if duration_raw is not None
-            else max(0.0, end_sec - start_sec)
-        )
-
-        return Transcribe(
-            index=int(data.get("index", 0)),
-            start_sec=start_sec,
-            end_sec=end_sec,
-            duration_sec=duration_sec,
-            ref_wav_path=data.get("ref_wav_path", ""),
-            text=data.get("text", ""),
-            target=data.get("target", ""),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "index": self.index,
-            "start_sec": self.start_sec,
-            "end_sec": self.end_sec,
-            "duration_sec": self.duration_sec,
-            "ref_wav_path": self.ref_wav_path,
-            "text": self.text,
-            "target": self.target,
-        }
-
-    def to_json(self, *, indent: int | None = None) -> str:
-        return json.dumps(self.to_dict(), indent=indent)
-
-    def __repr__(self) -> str:
-        return (
-            f"Transcribe(index={self.index!r}, start_sec={self.start_sec!r}, "
-            f"end_sec={self.end_sec!r}, duration_sec={self.duration_sec!r}, "
-            f"ref_wav_path={self.ref_wav_path!r}, text={self.text!r}, target={self.target!r})"
-        )
 
 
 class Video:
@@ -133,7 +38,6 @@ class Video:
         self.vocals_path = vocals_path
         self.transcribe = transcribe
 
-    @property
     def isNone(self) -> bool:
         return self.key == "___" and self.path == ""
 
@@ -170,7 +74,9 @@ class Video:
         trans: dict[str, dict[str, Any]] = data.get("transcribe", {})
         if trans:
             transcribe: dict[int, Transcribe] = {}
-            transcribe.update([(int(k), Transcribe.parse(v)) for k, v in trans.items()])
+            transcribe.update(
+                [(int(k), Transcribe.parse(v, video.key)) for k, v in trans.items()]
+            )
             video.transcribe = transcribe
         return video
 
@@ -197,5 +103,4 @@ class Video:
         return (
             f"Video(key={self.key!r}, path={self.path!r}, "
             f"audio_path={self.audio_path!r}, video_path={self.video_path!r}, "
-            f"isNone={self.isNone})"
         )

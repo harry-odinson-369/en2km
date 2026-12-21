@@ -2,14 +2,18 @@ from nicegui import ui, run
 from pathlib import Path
 from src.utils.file import pick
 import src.core.state as state
-from src.core.models import Video
-from src.components.video_row import VideoRow
-import src.components.transcribe as ts
+from src.models.video import Video
+from src.components.widget_video import VideoRow
+import src.components.layout_transcribes as ts
+import src.components.layout_texts as tp
+import src.components.layout_video as vi
+import src.components.layout_audios as ap
 import src.services.gen as gen
 from src.utils.utils import to_key
 from src.services.gen import EventArgs
 import asyncio
 from collections.abc import Callable
+from contextlib import suppress
 
 refresh_list: Callable[[], object] | None = None
 
@@ -50,59 +54,99 @@ class Videos(ui.element):
     def render_list(self) -> None:
         self._rows.clear()
         if len(state.videos) == 0:
-            with ui.column().classes("w-full items-center gap-1 mt-12 p-2"):
-                ui.label("No videos selected").classes("text-sm text-gray-500 m-0 p-0")
+            with ui.column().classes("w-full items-center gap-1 my-auto px-2 pb-24"):
+                ui.label("No videos selected").classes("text-sm text-gray-400 m-0 p-0")
                 ui.link(
                     "Import Videos",
                 ).classes(
-                    "hover:bg-blue-500 hover:text-white px-3 py-1.5 duration-300 rounded-md no-underline"
+                    "hover:bg-blue-400 hover:text-white px-3 py-1.5 duration-300 rounded-md no-underline"
                 ).on("click", self.pick_video)
             return
 
         with ui.column().classes("w-full min-w-0 gap-1 p-1 overflow-x-hidden"):
             for idx, item in enumerate(state.videos.items()):
                 video = item[1]
+                isdone = True if video.transcribe is not None else None
                 row = VideoRow(
                     path=Path(video.path),
                     index=idx,
+                    done=isdone == True,
+                    generating=video.event is not None
+                    and video.event.state == "progress",
                     on_click=lambda k=video: self.select(k),
-                    on_generate=lambda k=video: self.generate(k),
+                    on_generate=lambda k=video: self.generate(
+                        k, cache=False if isdone == True else None
+                    ),
                     on_copy_path=lambda k=video: ui.clipboard.write(k.path),
                     on_remove=lambda k=video: self.remove(k),
                 )
 
-                current = state.get_current_video()
-                if current.key == video.key:
+                current = state.cv()
+                if current is not None and current.key == video.key:
                     row.classes(add="is-selected")
                 self._rows[video.key] = row
 
-    def generate(self, video: Video):
-        self.select(video)
+    def generate(
+        self,
+        video: Video,
+        cache: bool | None = None,
+        no_select: bool | None = None,
+        no_refresh: bool | None = None,
+        no_error: bool | None = None,
+    ):
+        if no_select != True:
+            self.select(video)
+
+        if cache == False:
+            # regenerate call
+            state.videos[video.key] = Video(key=video.key, path=video.path)    
 
         def _cb(e: EventArgs):
-
             if video.key in state.videos:
                 state.videos[video.key].event = e
+                if e.state == "done" and e.data is not None:
+                    if isinstance(e.data, dict):
+                        state.videos[video.key] = Video.parse(e.data)
+                    else:
+                        state.videos[video.key] = e.data
+            if no_refresh != True:
+                ts.trigger_refresh_list()
+            self.render_list.refresh()
 
-            ts.trigger_refresh_list()
-
-        asyncio.create_task(run.io_bound(gen.generate, video.path, event=_cb))
+        asyncio.create_task(
+            run.io_bound(
+                gen.generate,
+                video.path,
+                event=_cb,
+                cache=cache,
+                no_error=no_error,
+            )
+        )
         return
 
     def select(self, video: Video) -> None:
-        prev = state.get_current_video()
-        if prev.key == video.key:
+        prev = state.cv()
+        if prev is not None and prev.key == video.key:
             return
         state.current_video = video
+        if video.transcribe:
+            state.current_transcribe = video.transcribe[0]
         for key, row in self._rows.items():
             if key == video.key:
                 row.classes(add="is-selected")
             else:
                 row.classes(remove="is-selected")
         ts.trigger_refresh_list()
+        tp.trigger_refresh_text()
+        ap.trigger_refresh_ui()
+        vi.trigger_refresh_ui()
 
     def remove(self, video: Video) -> None:
-        if video.key == state.get_current_video().key:
+        ct = state.ct()
+        if ct is not None and ct.video_key == video.key:
+            state.current_transcribe = None
+        cv = state.cv()
+        if cv is not None and video.key == cv.key:
             state.current_video = None
         state.videos.pop(video.key)
         row = self._rows.pop(video.key, None)
@@ -112,19 +156,24 @@ class Videos(ui.element):
         if next_key in state.videos:
             self.select(state.videos[next_key])
         ts.trigger_refresh_list()
+        tp.trigger_refresh_text()
+        ap.trigger_refresh_ui()
+        vi.trigger_refresh_ui()
 
         if len(state.videos) == 0:
             self.render_list.refresh()
 
     def add_videos(self, paths: list[str] | tuple[str, ...]) -> None:
-        state.videos.update(
-            [(to_key(p), Video(key=to_key(p), path=p)) for p in paths]
-        )
+        state.videos.update([(to_key(p), Video(key=to_key(p), path=p)) for p in paths])
         self.render_list.refresh()
+        for k, v in enumerate(state.videos.items()):
+            if v[1].transcribe is None:
+                with suppress(Exception):
+                    self.generate(v[1], True, True, True)
 
     async def pick_video(self) -> None:
         selected = await pick(
-            title="Video Selection", filetypes=[("Video files", "*.mp4 *.MP4")]
+            title="Video Selection", filetypes=[("Video files", "*.mp4 *.MP4 *.wav")]
         )
         if not selected:
             return

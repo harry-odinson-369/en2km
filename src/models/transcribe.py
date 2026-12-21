@@ -1,0 +1,100 @@
+from typing import Any
+import json
+from src.models.event import EventArgs
+
+
+class Transcribe:
+    index: int
+    start_sec: float
+    end_sec: float
+    duration_sec: float
+    ref_wav_path: str
+    res_wav_path: str | None
+    control: str
+    text: str
+    target: str
+    video_key: str
+    event: EventArgs[str] | None = None
+
+    def __init__(
+        self,
+        index: int,
+        start_sec: float,
+        end_sec: float,
+        duration_sec: float,
+        ref_wav_path: str,
+        res_wav_path: str | None,
+        control: str,
+        text: str,
+        target: str,
+        video_key: str,
+        event: EventArgs[str] | None = None,
+    ):
+        self.index = index
+        self.start_sec = start_sec
+        self.end_sec = end_sec
+        self.duration_sec = duration_sec
+        self.ref_wav_path = ref_wav_path
+        self.res_wav_path = res_wav_path
+        self.control = control
+        self.text = text
+        self.target = target
+        self.video_key = video_key
+        self.event = event
+
+    @staticmethod
+    def parse(source: dict[str, Any] | str, video_key: str | None = None):
+        data: dict[str, Any] = {}
+        if isinstance(source, str):
+            data = json.loads(source)
+        elif isinstance(source, dict):
+            data = source
+        else:
+            raise TypeError(f"Expected dict or JSON str, got {type(source).__name__}")
+
+        start_sec = float(data.get("start_sec", 0.0))
+        end_sec = float(data.get("end_sec", 0.0))
+        duration_raw = data.get("duration_sec")
+        duration_sec = (
+            float(duration_raw)
+            if duration_raw is not None
+            else max(0.0, end_sec - start_sec)
+        )
+
+        return Transcribe(
+            index=int(data.get("index", 0)),
+            start_sec=start_sec,
+            end_sec=end_sec,
+            duration_sec=duration_sec,
+            ref_wav_path=data.get("ref_wav_path", ""),
+            res_wav_path=data.get("res_wav_path", None),
+            control=data.get("control", ""),
+            text=data.get("text", ""),
+            target=data.get("target", ""),
+            video_key=video_key or data.get("video_key", "___"),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "index": self.index,
+            "start_sec": self.start_sec,
+            "end_sec": self.end_sec,
+            "duration_sec": self.duration_sec,
+            "ref_wav_path": self.ref_wav_path,
+            "res_wav_path": self.res_wav_path,
+            "control": self.control,
+            "text": self.text,
+            "target": self.target,
+            "video_key": self.video_key,
+        }
+
+    def to_json(self, *, indent: int | None = None) -> str:
+        return json.dumps(self.to_dict(), indent=indent)
+
+    def __repr__(self) -> str:
+        return (
+            f"Transcribe(index={self.index!r}, start_sec={self.start_sec!r}, "
+            f"end_sec={self.end_sec!r}, duration_sec={self.duration_sec!r}, "
+            f"ref_wav_path={self.ref_wav_path!r}, text={self.text!r}, target={self.target!r})"
+            f"control={self.control!r}"
+        )
