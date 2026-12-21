@@ -15,7 +15,7 @@ def register_files_assets(app: FastAPI):
     assets_dir = (get_app_dir() / "__assets__").resolve()
 
     @app.get("/__assets__/{filename:path}")
-    def get_file(filename: str):
+    def get_assets(filename: str):
         file_path = (assets_dir / filename).resolve()
 
         if not file_path.is_relative_to(assets_dir) or not file_path.is_file():
