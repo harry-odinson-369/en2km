@@ -7,12 +7,15 @@ from src.utils.utils import save_generated
 from src.models.transcribe import Transcribe
 
 refresh_ui: Callable[[], Any] | None = None
-
+refresh_khmer_audio_ui: Callable[[], Any] | None = None
 
 def trigger_refresh_ui():
     if refresh_ui is not None:
         refresh_ui()
 
+def trigger_refresh_khmer_audio_ui():
+    if refresh_khmer_audio_ui:
+        refresh_khmer_audio_ui()
 
 class AudioPreview(ui.element):
     def __init__(self):
@@ -24,6 +27,8 @@ class AudioPreview(ui.element):
 
         global refresh_ui
         refresh_ui = self.render_items.refresh
+        global refresh_khmer_audio_ui
+        refresh_khmer_audio_ui = self.render_khmer_audio.refresh
 
         with self:
             with ui.row(align_items="center", wrap=False).classes(
@@ -54,6 +59,12 @@ class AudioPreview(ui.element):
                 load_regions=False,
                 on_enable_change=lambda val: self.on_english_enable_change(val, ct),
             )
+            self.render_khmer_audio()
+
+    @ui.refreshable_method
+    def render_khmer_audio(self):
+        ct = state.ct()
+        if ct is not None:
             if ct.res_wav_path:
                 self.km_controls = AudioControls(
                     ct,
@@ -81,5 +92,6 @@ class AudioPreview(ui.element):
 def audio_preview_ui():
     AudioPreview()
 
+
 def refresh():
-    audio_preview_ui.refresh()    
+    audio_preview_ui.refresh()

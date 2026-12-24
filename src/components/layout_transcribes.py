@@ -146,7 +146,9 @@ class Transcribes(ui.element):
 
                     def _cb(i: int, e: EventArgs[Transcribe]):
                         self.render_list.refresh()
-                        ap.trigger_refresh_ui()
+                        ct = state.ct()
+                        if ct and ct.index == i:
+                            ap.trigger_refresh_khmer_audio_ui()
                         save_generated(cv.to_dict())
 
                     def _update():
@@ -156,7 +158,8 @@ class Transcribes(ui.element):
                         if cv.transcribe and state.ct() == None:
                             self.select(cv.transcribe[0])
                         self.render_list.refresh()
-                        ap.trigger_refresh_ui()
+                        ap.trigger_refresh_khmer_audio_ui()
+                        tp.trigger_refresh_text()
 
                     asyncio.create_task(
                         run.io_bound(
@@ -177,7 +180,10 @@ class Transcribes(ui.element):
                 if e.state == "done":
                     trans[tran.index].res_wav_path = e.data
                     save_generated(video.to_dict())
-                ap.trigger_refresh_ui()
+                ct = state.ct()
+                if ct and ct.index == tran.index:
+                    ap.trigger_refresh_khmer_audio_ui()
+                    tp.trigger_refresh_text()
                 self.render_list.refresh()
 
         asyncio.create_task(run.io_bound(gen.generate_khmer_audio, tran, _cb))

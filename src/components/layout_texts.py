@@ -85,11 +85,9 @@ class TextPreview(ui.element):
     @ui.refreshable_method
     def render_gen_btn(self):
         ct = state.ct()
-        if ct:
+        if ct and gen.is_generating_all_trans == False:
             if ct.event and ct.event.state != "done":
-                with ui.row(align_items="center"):
-                    ui.spinner(color="white", thickness=8)
-                    ui.label("Generating...").classes("text-gray-300")
+                return
             else:
                 with ui.element("div").on("click", lambda: self.generate(ct)).classes(
                     "hover:bg-blue-500 hover:text-white text-blue-400 px-2 py-[1px] cursor-pointer duration-300 rounded-md"
@@ -123,8 +121,10 @@ class TextPreview(ui.element):
                 if e.state == "done":
                     trans[tran.index].res_wav_path = e.data
                     save_generated(video.to_dict())
-                ap.trigger_refresh_ui()
-                self.render_gen_btn.refresh()
+                ct = state.ct()
+                if ct and ct.index == tran.index:
+                    ap.trigger_refresh_khmer_audio_ui()
+                    self.render_gen_btn.refresh()
                 ts.trigger_refresh_list()
 
         asyncio.create_task(run.io_bound(gen.generate_khmer_audio, tran, _cb))
