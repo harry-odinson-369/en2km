@@ -1,6 +1,7 @@
 from typing import Any
 import json
 from src.models.event import EventArgs
+from src.models.region import RegionSegment
 
 
 class Transcribe:
@@ -15,6 +16,10 @@ class Transcribe:
     target: str
     video_key: str
     event: EventArgs[str] | None = None
+    regions: list[RegionSegment] = []
+    speed: float = 1.0
+    enabled_text: bool = True
+    enabled_target: bool = True
 
     def __init__(
         self,
@@ -29,6 +34,10 @@ class Transcribe:
         target: str,
         video_key: str,
         event: EventArgs[str] | None = None,
+        regions: list[RegionSegment] = [],
+        speed: float = 1.0,
+        enabled_text: bool = True,
+        enabled_target: bool = True,
     ):
         self.index = index
         self.start_sec = start_sec
@@ -41,6 +50,10 @@ class Transcribe:
         self.target = target
         self.video_key = video_key
         self.event = event
+        self.regions = regions
+        self.speed = speed
+        self.enabled_text = enabled_text
+        self.enabled_target = enabled_target
 
     @staticmethod
     def parse(source: dict[str, Any] | str, video_key: str | None = None):
@@ -61,6 +74,14 @@ class Transcribe:
             else max(0.0, end_sec - start_sec)
         )
 
+        regs: list[RegionSegment] = []
+
+        raw_regs = data.get("regions", None)
+
+        if raw_regs is not None:
+            for r in raw_regs:
+                regs.append(RegionSegment.parse(r))
+
         return Transcribe(
             index=int(data.get("index", 0)),
             start_sec=start_sec,
@@ -72,9 +93,16 @@ class Transcribe:
             text=data.get("text", ""),
             target=data.get("target", ""),
             video_key=video_key or data.get("video_key", "___"),
+            regions=regs,
+            speed=data.get("speed", 1.0),
+            enabled_text=data.get("enabled_text", True),
+            enabled_target=data.get("enabled_target", True),
         )
 
     def to_dict(self) -> dict[str, Any]:
+        regs: list[dict[str, Any]] = []
+        for r in self.regions:
+            regs.append(r.to_dict())
         return {
             "index": self.index,
             "start_sec": self.start_sec,
@@ -86,6 +114,10 @@ class Transcribe:
             "text": self.text,
             "target": self.target,
             "video_key": self.video_key,
+            "speed": self.speed,
+            "enabled_text": self.enabled_text,
+            "enabled_target": self.enabled_target,
+            "regions": regs,
         }
 
     def to_json(self, *, indent: int | None = None) -> str:

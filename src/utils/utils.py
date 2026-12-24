@@ -4,6 +4,10 @@ import json
 from src.utils.path import get_output_dir
 from typing import Any
 from nicegui import ui
+from collections.abc import Callable
+import asyncio
+from functools import wraps
+from nicegui import context
 
 
 def to_key(path: str | Path | None = None) -> str:
@@ -48,13 +52,44 @@ def set_ignore_pointer(element: ui.element, ignoring: bool) -> None:
         element.style("touch-action: auto;")
         element.props(remove="inert")
 
-async def confirm(message: str, confirm_text: str = 'OK', color: str = 'positive') -> bool:
+
+async def confirm(
+    message: str, confirm_text: str = "OK", color: str = "positive"
+) -> bool:
     with ui.dialog() as dialog, ui.card():
         ui.label(message)
-        with ui.row().classes('w-full justify-end'):
-            ui.button('Cancel', on_click=lambda: dialog.submit(False)).props('flat')
+        with ui.row().classes("w-full justify-end"):
+            ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
             ui.button(confirm_text, on_click=lambda: dialog.submit(True), color=color)
 
     result = await dialog
     dialog.delete()
-    return bool(result)        
+    return bool(result)
+
+
+def async_debounce(wait: float):
+    """Postpones an async function's execution while preserving NiceGUI client context."""
+
+    def decorator(fn: Callable[..., Any]):
+        task: asyncio.Task | None = None
+
+        @wraps(fn)
+        async def debounced(*args: Any, **kwargs: Any):
+            nonlocal task
+            if task and not task.done():
+                task.cancel()
+            client = context.client
+
+            async def delayed_call():
+                try:
+                    await asyncio.sleep(wait)
+                    with client:
+                        await fn(*args, **kwargs)
+                except asyncio.CancelledError:
+                    pass
+
+            task = asyncio.create_task(delayed_call())
+
+        return debounced
+
+    return decorator

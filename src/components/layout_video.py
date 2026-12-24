@@ -4,6 +4,7 @@ from nicegui import ui
 import src.core.state as state
 from typing import Optional, Any
 from collections.abc import Callable
+from src.services.file import to_url_path
 
 current: Optional[VideoPreview] = None
 refresh_ui: Callable[[], Any] | None = None
@@ -37,7 +38,7 @@ class VideoPreview(ui.element):
                 "w-full flex-1 min-h-0 overflow-hidden flex items-center justify-center bg-black p-2"
             ):
                 self.video = ui.video(
-                    cv.video_path,
+                    to_url_path(cv.video_path),
                     controls=False,
                     muted=True,
                     autoplay=False,
@@ -51,3 +52,6 @@ class VideoPreview(ui.element):
 @ui.refreshable
 def video_preview_ui():
     VideoPreview()
+
+def refresh():
+    video_preview_ui.refresh()

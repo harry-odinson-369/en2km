@@ -3,6 +3,8 @@ from nicegui import ui
 import src.core.state as state
 from src.components.widget_audio_controls import AudioControls
 from typing import Any
+from src.utils.utils import save_generated
+from src.models.transcribe import Transcribe
 
 refresh_ui: Callable[[], Any] | None = None
 
@@ -44,16 +46,40 @@ class AudioPreview(ui.element):
             return
 
         with ui.column().classes("w-full"):
-            self.en_controls = AudioControls(ct, label="Original")
+            self.en_controls = AudioControls(
+                ct,
+                label="Original",
+                enabled=ct.enabled_text,
+                disable_regions_controls=True,
+                load_regions=False,
+                on_enable_change=lambda val: self.on_english_enable_change(val, ct),
+            )
             if ct.res_wav_path:
-                self.km_controls = AudioControls(ct, target="res_wav_path", label="Khmer")
+                self.km_controls = AudioControls(
+                    ct,
+                    target="res_wav_path",
+                    label="Khmer",
+                    enabled=ct.enabled_target,
+                    on_enable_change=lambda val: self.on_khmer_enable_change(val, ct),
+                )
             elif ct.event:
                 ui.linear_progress(show_value=False, color="blue-500").props(
                     "indeterminate"
                 )
                 ui.label(ct.event.step).classes("text-sm text-gray-400 m-0 p-0")
 
+    def on_english_enable_change(self, value: bool, ct: Transcribe):
+        ct.enabled_text = value
+        save_generated(state.videos[ct.video_key].to_dict())
+
+    def on_khmer_enable_change(self, value: bool, ct: Transcribe):
+        ct.enabled_target = value
+        save_generated(state.videos[ct.video_key].to_dict())
+
 
 @ui.refreshable
 def audio_preview_ui():
     AudioPreview()
+
+def refresh():
+    audio_preview_ui.refresh()    

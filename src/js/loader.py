@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from src.components.widget_waveform import Waveform
 
@@ -45,13 +45,14 @@ def register_wavform_js() -> None:
 def load_waveform_js(
     host: Waveform,
     audio_url: str | None = None,
+    load_regions: bool = True
 ):
     host_id = host.html_id
     mount_id = host._mount.html_id
     app_dir = get_app_dir()
     js_dir = app_dir / "__assets__" / "waveform.js"
     text = js_dir.read_text(encoding="utf-8")
-    return (
+    js = (
         text.replace('"{HOST_ID}"', json.dumps(host_id))
         .replace('"{MOUNT_ID}"', json.dumps(mount_id))
         .replace('"{AUDIO_URL}"', json.dumps(audio_url or host.file))
@@ -59,4 +60,12 @@ def load_waveform_js(
         .replace('"{VIDEO_CLASS}"', json.dumps(host.video_class))
         .replace("{START_SEC}", str(float(host.start_sec or 0.0)))
         .replace("{END_SEC}", str(float(host.end_sec or 0.0)))
+        .replace('"{SPEED}"', str(float(host.speed)))
     )
+    if load_regions == True:
+        regs: list[dict[str, Any]] = []
+        for r in host.regions:
+            regs.append(r.to_dict())
+        js = js.replace('"{REGIONS}"', json.dumps(regs))
+        js = js.replace('"{FOCUS_REGIONS}"', json.dumps(len(regs) != 0))
+    return js

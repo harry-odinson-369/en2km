@@ -41,7 +41,7 @@ class Videos(ui.element):
                 "w-full justify-between p-2 shrink-0"
             ):
                 ui.label("Videos").classes("font-bold")
-                ui.icon("add_circle").classes(
+                ui.icon("add").classes(
                     "text-xl hover:bg-blue-500 hover:text-white duration-300 rounded-md cursor-pointer"
                 ).on("click", self.pick_video)
 
@@ -59,7 +59,7 @@ class Videos(ui.element):
                 ui.link(
                     "Import Videos",
                 ).classes(
-                    "hover:bg-blue-400 hover:text-white px-3 py-1.5 duration-300 rounded-md no-underline"
+                    "hover:bg-blue-500 hover:text-white text-blue-400 px-3 py-1.5 duration-300 rounded-md no-underline"
                 ).on("click", self.pick_video)
             return
 
@@ -99,7 +99,7 @@ class Videos(ui.element):
 
         if cache == False:
             # regenerate call
-            state.videos[video.key] = Video(key=video.key, path=video.path)    
+            state.videos[video.key] = Video(key=video.key, path=video.path)
 
         def _cb(e: EventArgs):
             if video.key in state.videos:
@@ -164,9 +164,10 @@ class Videos(ui.element):
             self.render_list.refresh()
 
     def add_videos(self, paths: list[str] | tuple[str, ...]) -> None:
-        state.videos.update([(to_key(p), Video(key=to_key(p), path=p)) for p in paths])
+        videos = [(to_key(p), Video(key=to_key(p), path=p)) for p in paths]
+        state.videos.update(videos)
         self.render_list.refresh()
-        for k, v in enumerate(state.videos.items()):
+        for _, v in enumerate(state.videos.items()):
             if v[1].transcribe is None:
                 with suppress(Exception):
                     self.generate(v[1], True, True, True)
@@ -183,3 +184,6 @@ class Videos(ui.element):
 @ui.refreshable
 def videos_ui() -> None:
     Videos()
+
+def refresh():
+    videos_ui.refresh()

@@ -10,7 +10,6 @@ import json
 from typing import Any
 from src.utils.utils import is_valid_json, save_generated
 from src.services.tsl import TRANSLATION_PROMPT_TEXT
-import threading
 import asyncio
 from src.models.event import EventArgs
 import src.services.gen as gen
@@ -51,7 +50,7 @@ class Transcribes(ui.element):
             ):
                 ui.label("Transcribe").classes("font-bold")
 
-                self.actions_row = ui.row()
+                self.actions_row = ui.row(align_items="center")
                 with self.actions_row:
                     self.render_actions()
                     ui.timer(
@@ -76,10 +75,10 @@ class Transcribes(ui.element):
             return
 
         if cv.transcribe is not None:
-            ui.icon("playlist_play").classes(
-                self.default_action_classes.replace("text-lg", "text-xl")
-            ).tooltip("Generate all khmer audio").on("click", self.generate_all)
-            ui.icon("edit").classes(self.default_action_classes).tooltip(
+            ui.icon("restart_alt").classes(self.default_action_classes).tooltip(
+                "Generate all khmer audio"
+            ).on("click", self.generate_all)
+            ui.icon("edit_note").classes(self.default_action_classes).tooltip(
                 "Edit raw transcribe text"
             ).on("click", self.edit_raw_trans)
 
@@ -194,7 +193,7 @@ class Transcribes(ui.element):
             else:
                 row.classes(remove="is-selected")
         tp.trigger_refresh_text()
-        ap.audio_preview_ui.refresh()
+        ap.refresh()
 
     async def edit_raw_trans(self) -> str | None:
         cv = state.cv()
@@ -210,7 +209,7 @@ class Transcribes(ui.element):
                 "flex flex-col flex-nowrap gap-2 p-4 bg-gray-900 text-white overflow-hidden"
             ),
         ):
-            ui.label("Transcribe Raw").classes("font-bold text-base shrink-0")
+            ui.label("Transcription").classes("font-bold text-base shrink-0")
             dictionary: dict[int, dict[str, Any]] = {}
             for _, v in cv.transcribe.items():
                 dictionary[v.index] = {
@@ -239,8 +238,8 @@ class Transcribes(ui.element):
                     dialog.submit(val)
 
                 ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
-                ui.button("Copy Prompt", on_click=copy_prompt, color="green-600")
-                ui.button("Save", on_click=save)
+                ui.button("Copy Prompt", on_click=copy_prompt, color="green-700")
+                ui.button("Save", on_click=save, color="blue-600")
 
         res = await dialog
         if res is None:
@@ -256,7 +255,6 @@ class Transcribes(ui.element):
                     if target:
                         cv.transcribe[int(k)].target = target
 
-
         tp.trigger_refresh_text()
         ap.trigger_refresh_ui()
         self.render_list.refresh()
@@ -266,3 +264,6 @@ class Transcribes(ui.element):
 @ui.refreshable
 def transcribe_ui() -> None:
     Transcribes()
+
+def refresh():
+    transcribe_ui.refresh()

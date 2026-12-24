@@ -57,6 +57,21 @@ CSS: str = """
     border-radius: 3px;
 }
 
+.premiere-input .q-field__control,
+.premiere-input .q-field__native,
+.premiere-input .q-field__marginal {
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 1px !important;
+}
+.premiere-input input[type=number]::-webkit-inner-spin-button,
+.premiere-input input[type=number]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.premiere-input input[type=number] {
+  -moz-appearance: textfield;
+}
 """
 
 

@@ -13,4 +13,5 @@ class ActionsRow(ui.row):
 def actions_row():
     ActionsRow()
 
-            
+def refresh():
+    actions_row.refresh()
