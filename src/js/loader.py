@@ -48,7 +48,7 @@ def load_waveform_js(
     load_regions: bool = True
 ):
     host_id = host.html_id
-    mount_id = host._mount.html_id
+    mount_id = host._mount.html_id # type: ignore
     app_dir = get_app_dir()
     js_dir = app_dir / "__assets__" / "waveform.js"
     text = js_dir.read_text(encoding="utf-8")
