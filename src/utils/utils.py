@@ -8,6 +8,7 @@ from collections.abc import Callable
 import asyncio
 from functools import wraps
 from nicegui import context
+import inspect
 
 
 def to_key(path: str | Path | None = None) -> str:
@@ -68,9 +69,12 @@ async def confirm(
 
 
 def async_debounce(wait: float):
-    """Postpones an async function's execution while preserving NiceGUI client context."""
+    """Postpones a sync or async function's execution while preserving NiceGUI client context."""
 
-    def decorator(fn: Callable[..., Any]):
+    def decorator(fn: Callable[..., Any] | None):
+        if fn is None:
+            return None
+
         task: asyncio.Task | None = None
 
         @wraps(fn)
@@ -83,8 +87,11 @@ def async_debounce(wait: float):
             async def delayed_call():
                 try:
                     await asyncio.sleep(wait)
-                    with client:
-                        await fn(*args, **kwargs)
+                    if callable(fn):
+                        with client:
+                            res = fn(*args, **kwargs)
+                            if inspect.isawaitable(res):
+                                await res
                 except asyncio.CancelledError:
                     pass
 

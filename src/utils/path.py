@@ -65,14 +65,13 @@ def resolve_output_file(
     return str(output_path)
 
 
-def get_output_dir(file: Path | str):
+def get_output_dir(file: Path | str, include_folder_name: bool = True):
     file_path = Path(file)
     extension = file_path.suffix.split(".")[0]
-    return (
-        file_path.parent
-        / ".output"
-        / file_path.name.replace(f".{extension}", f"_{extension}")
-    )
+    output = file_path.parent / ".output"
+    if include_folder_name == True:
+        return output / file_path.name.replace(f".{extension}", f"_{extension}")
+    return output
 
 
 def get_uvr_filenames(filename: Optional[str] = None) -> object:

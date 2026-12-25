@@ -1,5 +1,5 @@
-const REGION_FOCUS_COLOR = "rgba(250, 204, 21, 0.28)";   // Bright amber/gold fill
-const REGION_INACTIVE_COLOR = "rgba(56, 189, 248, 0.14)"; // Dimmed slate-blue fill
+const REGION_FOCUS_COLOR = "rgba(250, 204, 21, 0.32)";   // Bright amber/gold fill
+const REGION_INACTIVE_COLOR = "rgba(56, 189, 248, 0.32)"; // Dimmed slate-blue fill
 
 /**
  * @typedef {Object} RegionSegment
@@ -97,10 +97,25 @@ class WaveformHelper {
 
     _emit_time = () => {
         const __send_time = () => {
-            const current = (this.wf.ws.getCurrentTime() || 0) / this.wf.ws.getPlaybackRate();
-            const duration = (this.wf.ws.getDuration() || 0) / this.wf.ws.getPlaybackRate();
+            const rate = this.wf.ws.getPlaybackRate() || 1;
+            let current = (this.wf.ws.getCurrentTime() || 0) / rate;
+            let duration = (this.wf.ws.getDuration() || 0) / rate;
+
+            if (this.wf.current_region) {
+                const rawCurrent = this.wf.ws.getCurrentTime() || 0;
+                const { id, start, end } = this.wf.current_region;
+
+                // Clamp elapsed time within [0, end - start]
+                const elapsed = Math.max(0, Math.min(rawCurrent - start, end - start));
+                const sp = this.wf.regions_speed[id] || rate;
+
+                current = elapsed / sp;
+                duration = Math.max(0, end - start) / sp;
+            }
+
             this.wf.emit("time_change", { current, duration });
-        }
+        };
+
         if (this.wf.focus_regions_mode) {
             if (!this.wf.reg.getRegions().length) {
                 __send_time();
@@ -113,6 +128,7 @@ class WaveformHelper {
         }
         __send_time();
     }
+
 
     _emit_speed = () => {
         this.wf.emit("speed_change", { speed: this.wf.ws.getPlaybackRate() });
@@ -135,7 +151,11 @@ class WaveformHelper {
             });
         });
         this.wf.current_region = r ? this._get_region_format(r) : undefined;
+        if (this.wf.current_region) {
+            this.wf.ws.setTime(this.wf.current_region.start);
+        }
         this._emit_speed();
+        this._emit_time();
     }
 
     _show_region_menu = (x, y, r) => {
@@ -319,9 +339,6 @@ class WaveformWaveSurferListener {
                             });
                         } else {
                             this.wf.ws.pause();
-                            this.wf.current_playing_region_index = 0;
-                            const firstStart = this.wf.sorted_intervals[0].start;
-                            this.wf.ws.setTime(firstStart);
                         }
                     }
                 }

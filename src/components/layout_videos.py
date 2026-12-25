@@ -9,14 +9,18 @@ import src.services.gen as gen
 from src.utils.utils import to_key
 from src.services.gen import EventArgs
 from collections.abc import Callable
+from typing import Any
 
 refresh_list: Callable[[], object] | None = None
-
+generate_transcribe: Callable[[Video], Any] | None = None
 
 def trigger_refresh_list() -> None:
     if refresh_list is not None:
         refresh_list()
 
+async def trigger_generate_transcribe(video: Video):
+    if generate_transcribe:
+        await generate_transcribe(video)
 
 class Videos(ui.element):
     def __init__(self) -> None:
@@ -26,9 +30,11 @@ class Videos(ui.element):
 
         global refresh_list
         refresh_list = self.render_list.refresh
+        global generate_transcribe
+        generate_transcribe = self.generate
 
         self.classes(
-            "p-0 m-0 gap-0 leading-none w-full h-full flex flex-col min-h-0 overflow-hidden"
+            "p-0 m-0 gap-0 leading-none w-full h-full flex flex-col min-h-0 overflow-hidden bg-slate-800"
         )
 
         with self:
@@ -50,7 +56,6 @@ class Videos(ui.element):
         self._rows.clear()
         if len(state.videos) == 0:
             with ui.column().classes("w-full items-center gap-1 my-auto px-2 pb-24"):
-                ui.label("No videos selected").classes("text-sm text-gray-400 m-0 p-0")
                 ui.link(
                     "Import Videos",
                 ).classes(
@@ -96,7 +101,7 @@ class Videos(ui.element):
             # regenerate call
             state.videos[video.key] = Video(key=video.key, path=video.path)
 
-        def _cb(e: EventArgs):
+        def _cb(e: EventArgs[Video]):
             if video.key in state.videos:
                 state.videos[video.key].event = e
                 if e.state == "done" and e.data is not None:
@@ -104,6 +109,11 @@ class Videos(ui.element):
                         state.videos[video.key] = Video.parse(e.data)
                     else:
                         state.videos[video.key] = e.data
+                    cv = state.cv()
+                    if cv and cv.key == video.key:
+                        if state.ct() is None and cv.transcribe:
+                            state.current_transcribe = cv.transcribe[0]
+
             if no_refresh != True:
                 lo.trigger_refresh_ui()
             self.render_list.refresh()
@@ -118,9 +128,6 @@ class Videos(ui.element):
         return
 
     def select(self, video: Video) -> None:
-        prev = state.cv()
-        if prev is not None and prev.key == video.key:
-            return
         state.current_video = video
         if video.transcribe:
             state.current_transcribe = video.transcribe[0]
@@ -155,15 +162,15 @@ class Videos(ui.element):
         state.videos.update(videos)
         self.render_list.refresh()
 
-        for _, v in enumerate(state.videos.items()):
+        for i, v in enumerate(state.videos.items()):
             if v[1].transcribe is None:
                 await self.generate(v[1], True, True, True, True)
-
-        if state.cv() is None:
-            for idx, v in enumerate(state.videos.items()):
-                if idx == 0:
-                    self.select(v[1])
-                    break
+                if i == 0:
+                    if state.cv() is None:
+                        for idx, v in enumerate(state.videos.items()):
+                            if idx == 0:
+                                self.select(v[1])
+                                break
 
     async def pick_video(self) -> None:
         selected = await pick(

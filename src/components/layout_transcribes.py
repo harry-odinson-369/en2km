@@ -111,28 +111,16 @@ class Transcribes(ui.element):
             with self.listview:
                 for _, item in enumerate(video.transcribe.items()):
                     tran = item[1]
-
-                    on_gen: Callable[[], None] | None = None
                     generating = (
                         tran.event is not None and tran.event.state == "progress"
                     )
-
-                    if (
-                        gen.is_generating_all_trans == False
-                        and len(tran.target) != 0
-                        and generating == False
-                    ):
-                        on_gen = lambda t=tran: self.generate(t)
-
                     row = TranscribeRow(
                         path=Path(tran.ref_wav_path),
                         index=tran.index + 1,
                         done=tran.res_wav_path is not None,
                         generating=generating,
                         on_click=lambda t=tran: self.select(t),
-                        on_generate=on_gen,
                     )
-
                     current = state.ct()
                     if current is not None and current.index == tran.index:
                         row.classes(add="is-selected")
@@ -166,27 +154,6 @@ class Transcribes(ui.element):
                             gen.generate_all_khmer_audio, cv.transcribe, _cb, _update
                         )
                     )
-
-    def generate(self, tran: Transcribe, no_select: bool = False) -> None:
-        if no_select != True:
-            self.select(tran)
-
-        def _cb(e: EventArgs[str]):
-            video = state.videos[tran.video_key]
-            trans = video.transcribe
-            if trans:
-                trans[tran.index].event = e
-                trans[tran.index].res_wav_path = None
-                if e.state == "done":
-                    trans[tran.index].res_wav_path = e.data
-                    save_generated(video.to_dict())
-                ct = state.ct()
-                if ct and ct.index == tran.index:
-                    ap.trigger_refresh_khmer_audio_ui()
-                    tp.trigger_refresh_text()
-                self.render_list.refresh()
-
-        asyncio.create_task(run.io_bound(gen.generate_khmer_audio, tran, _cb))
 
     def select(self, tran: Transcribe):
         prev = state.ct()
@@ -227,7 +194,7 @@ class Transcribes(ui.element):
             box = (
                 ui.textarea(value=text)
                 .props("dark outlined dense hide-bottom-space autofocus")
-                .classes("w-full fit-textarea")
+                .classes("w-full fit-textarea bg-black/70")
             )
 
             with ui.row().classes("w-full justify-end gap-2 shrink-0"):
@@ -259,7 +226,9 @@ class Transcribes(ui.element):
                 if key in state.videos:
                     target = v.get("target", None)
                     if target:
-                        cv.transcribe[int(k)].target = target
+                        index = int(k)
+                        if index in cv.transcribe:
+                            cv.transcribe[index].target = target
 
         tp.trigger_refresh_text()
         ap.trigger_refresh_ui()
@@ -270,6 +239,7 @@ class Transcribes(ui.element):
 @ui.refreshable
 def transcribe_ui() -> None:
     Transcribes()
+
 
 def refresh():
     transcribe_ui.refresh()

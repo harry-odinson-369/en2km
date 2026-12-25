@@ -47,9 +47,7 @@ class TextPreview(ui.element):
                         self.english_text_input = (
                             ui.textarea(
                                 value=tran.text,
-                                on_change=lambda e: self.on_english_change(
-                                    e.value, tran
-                                ),
+                                on_change=lambda e: self.on_en_change(e.value, tran),  # type: ignore
                             )
                             .props("borderless outlined")
                             .classes(self.default_text_input_classes)
@@ -71,7 +69,7 @@ class TextPreview(ui.element):
                         self.khmer_text_input = (
                             ui.textarea(
                                 value=tran.target,
-                                on_change=lambda e: self.on_khmer_change(e.value, tran),
+                                on_change=lambda e: self.on_km_change(e.value, tran),  # type: ignore
                             )
                             .props("borderless outlined")
                             .classes(self.default_text_input_classes)
@@ -87,29 +85,34 @@ class TextPreview(ui.element):
     @ui.refreshable_method
     def render_gen_btn(self):
         ct = state.ct()
-        if ct and gen.is_generating_all_trans == False:
-            if ct.event and ct.event.state != "done":
+        if ct:
+            has_target = len(ct.target.strip().replace(" ", "")) != 0
+            if gen.is_generating_all_trans == True:
+                return
+            elif has_target and ct.event and ct.event.state != "done":
+                with ui.row(align_items="center").classes("gap-1 p-0"):
+                    ui.spinner(color="white", thickness=8)
+                    ui.label("Generating").classes("text-gray-400")
+            elif not has_target:
                 return
             else:
                 with ui.element("div").on("click", lambda: self.generate(ct)).classes(
-                    "hover:bg-blue-500 hover:text-white text-blue-400 px-2 py-[1px] cursor-pointer duration-300 rounded-md"
+                    "hover:bg-blue-500 hover:text-white text-blue-400 px-2 cursor-pointer duration-300 rounded-md"
                 ):
                     ui.label("Generate")
 
-    @async_debounce(1)
-    def on_english_change(self, e: str, tran: Transcribe):
-        if len(e) == 0:
-            return
+    @async_debounce(0.5)
+    def on_en_change(self, e: str, tran: Transcribe):
         tran.text = e
         self.english_text_input.update()
         save_generated(state.videos[tran.video_key].to_dict())
 
-    @async_debounce(1)
-    def on_khmer_change(self, e: str, tran: Transcribe):
-        if len(e) == 0:
-            return
+    @async_debounce(0.5)
+    def on_km_change(self, e: str, tran: Transcribe):
         tran.target = e
         self.khmer_text_input.update()
+        self.render_gen_btn.refresh()
+        ts.trigger_refresh_list()
         save_generated(state.videos[tran.video_key].to_dict())
 
     async def generate(self, tran: Transcribe):

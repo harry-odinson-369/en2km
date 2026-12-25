@@ -101,6 +101,11 @@ class Video:
 
     def __repr__(self) -> str:
         return (
-            f"Video(key={self.key!r}, path={self.path!r}, "
-            f"audio_path={self.audio_path!r}, video_path={self.video_path!r}, "
+            "Video("
+            f"key={self.key!r},"
+            f"path={self.path!r},"
+            f"audio_path={self.audio_path!r},"
+            f"video_path={self.video_path!r},"
+            f"transcribe={self.transcribe},"
+            ")"
         )

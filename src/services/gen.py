@@ -12,7 +12,7 @@ from collections.abc import Callable
 import json
 import src.utils.video as video
 from src.models.video import Video
-from src.models.event import EventArgs
+from src.models.event import EventArgs, EventCallback, call_event
 from src.utils.utils import to_key, save_generated
 import threading
 from src.models.transcribe import Transcribe
@@ -20,18 +20,9 @@ from nicegui import ui
 
 locker = threading.Lock()
 
-type EventCallback[T] = Callable[[EventArgs[T]], None]
 type EventCallbackLoop[int, T] = Callable[[int, T], None]
 
 is_generating_all_trans: bool = False
-
-
-def _callevent(
-    fn: EventCallback | None = None, payload: EventArgs | None = None
-) -> None:
-    if fn is None:
-        return
-    fn(payload or EventArgs())
 
 
 def generate(
@@ -114,10 +105,10 @@ def _generate_khmer_audio(tran: Transcribe, event: EventCallback[str] | None = N
     output.mkdir(parents=True, exist_ok=True)
     out_file = output / f"res_wav_{tran.index}.wav"
     event_args = EventArgs[str](state="progress", step="Warming up TTS engine")
-    _callevent(event, event_args)
+    call_event(event, event_args)
     tts.warmup()
     event_args.step = "Generating khmer audio"
-    _callevent(event, event_args)
+    call_event(event, event_args)
     result = tts.generate(
         text=tran.target,
         output=out_file,
@@ -128,7 +119,7 @@ def _generate_khmer_audio(tran: Transcribe, event: EventCallback[str] | None = N
     event_args.state = "done"
     event_args.step = ""
     event_args.data = result
-    _callevent(event, event_args)
+    call_event(event, event_args)
     return result
 
 
@@ -162,7 +153,7 @@ def _generate(
             event_args.state = "done"
             event_args.step = "Cache found"
             event_args.data = res
-            _callevent(event, event_args)
+            call_event(event, event_args)
             return Video.parse(res)
         else:
             if no_error != True:
@@ -176,31 +167,31 @@ def _generate(
             event_args.state = "done"
             event_args.step = "Cache found"
             event_args.data = res
-            _callevent(event, event_args)
+            call_event(event, event_args)
             return Video.parse(res)
 
     event_args.step = "Extracting audio"
-    _callevent(event, event_args)
+    call_event(event, event_args)
 
     audio_file = video.get_audio_only(file, output / "audio.wav")
 
     event_args.step = "Warming up UVR engine"
-    _callevent(event, event_args)
+    call_event(event, event_args)
     uvr.warmup()
     event_args.step = "Extracting vocals"
-    _callevent(event, event_args)
+    call_event(event, event_args)
     uvr_results = uvr.separate(audio_file, "audio", output)
 
     vocals = uvr_results["vocals"]
     instrumental = uvr_results["instrumental"]
 
     event_args.step = "Extracting video"
-    _callevent(event, event_args)
+    call_event(event, event_args)
 
     video_file = video.get_video_only(file, output / "video.mp4")
 
     event_args.step = "Reassemble video & vocals"
-    _callevent(event, event_args)
+    call_event(event, event_args)
 
     video_vocals = video.combine(video_file, vocals, output / "vocals_video.mp4")
 
@@ -215,11 +206,11 @@ def _generate(
     )
 
     event_args.step = "Warming up STT engine"
-    _callevent(event, event_args)
+    call_event(event, event_args)
     stt.warmup()
 
     event_args.step = "Generating video transcription"
-    _callevent(event, event_args)
+    call_event(event, event_args)
     stt_results = stt.transcribe(vocals, output_dir=output)
 
     for _, v in stt_results.items():
@@ -250,6 +241,6 @@ def _generate(
     event_args.step = ""
     event_args.error = None
     event_args.data = video_obj
-    _callevent(event, event_args)
+    call_event(event, event_args)
 
     return video_obj

@@ -116,6 +116,7 @@ def install_torch_cuda(venv_python: Path) -> None:
         check=True,
     )
 
+
 def setup() -> Path:
     base_dir = get_app_dir()
     venv_dir = base_dir / ENV_NAME
@@ -139,10 +140,18 @@ def setup() -> Path:
         check_names = [base_name, *EXTRA_CHECKS.get(pkg_spec, [])]
 
         primary_version = get_installed_version(venv_python, base_name)
-        all_present = all(get_installed_version(venv_python, name) is not None for name in check_names)
+        all_present = all(
+            get_installed_version(venv_python, name) is not None for name in check_names
+        )
 
-        if not all_present or (expected_version is not None and primary_version != expected_version):
-            install_spec = (f"{pkg_spec}=={expected_version}" if expected_version is not None else pkg_spec)
+        if not all_present or (
+            expected_version is not None and primary_version != expected_version
+        ):
+            install_spec = (
+                f"{pkg_spec}=={expected_version}"
+                if expected_version is not None
+                else pkg_spec
+            )
             to_install.append(install_spec)
 
     install_torch_cuda(venv_python)
@@ -150,7 +159,15 @@ def setup() -> Path:
     if to_install:
         print(f"Installing packages: {', '.join(to_install)}")
         subprocess.run(
-            [str(venv_python), "-m", "pip", "install", *to_install],
+            [
+                str(venv_python),
+                "-m",
+                "pip",
+                "install",
+                "--force-reinstall",
+                "--no-deps",
+                *to_install,
+            ],
             check=True,
         )
     else:

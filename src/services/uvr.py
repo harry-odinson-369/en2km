@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Optional
 from audio_separator.separator import Separator
 import src.utils.path as pathutils
+import onnxruntime as ort
 
 separator: Optional[Separator] = None
 
@@ -10,13 +11,21 @@ def warmup():
     global separator
 
     if separator is not None:
-        return separator
+        return separator  
 
     separator = Separator(
         model_file_dir=str(pathutils.get_uvr_model_dir()),
         output_dir=str(pathutils.get_default_output_dir()),
+        use_autocast=True,
+        output_format="WAV",
+        mdx_params={
+            "hop_length": 1024,
+            "segment_size": 256,
+            "overlap": 0.25,   # Fast overlap for dialogue/dubbing
+            "batch_size": 8,     # Processes 8 chunks in parallel on GPU
+        },
     )
-    separator.load_model()
+    separator.load_model(model_filename="UVR-MDX-NET-Inst_HQ_3.onnx")
 
     return separator
 
