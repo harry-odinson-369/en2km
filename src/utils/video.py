@@ -185,7 +185,7 @@ def __build_wavs(
                 seg_wav = r_out
             else:
                 seg_wav = temp_dir / f"res_{idx}.wav"
-                _, _ = resample_audio(seg_wav, seg_wav, t.speed)
+                _, _ = resample_audio(t.res_wav_path, seg_wav, t.speed)
         else:
             seg_wav = temp_dir / f"ref_{idx}.wav"
             _, _ = resample_audio(t.ref_wav_path, seg_wav)
@@ -239,7 +239,7 @@ def export(video: Video, event: EventCallback[str] | None = None):
 
     audio_ok, audio_error = mix_audios(vocals_wav, video.instrumental_path, audio_wav) # type: ignore
     if not audio_ok:
-            raise RuntimeError(f"Failed to reassemble audios: {audio_error}")
+        raise RuntimeError(f"Failed to reassemble audios: {audio_error}")
 
     event_args.step = "Reassemble video & audio"
     call_event(event, event_args)

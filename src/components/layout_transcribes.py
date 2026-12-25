@@ -137,6 +137,9 @@ class Transcribes(ui.element):
                         ct = state.ct()
                         if ct and ct.index == i:
                             ap.trigger_refresh_khmer_audio_ui()
+                        if e.data:
+                            if state.videos[e.data.video_key].transcribe:
+                                state.videos[e.data.video_key].transcribe[i] = e.data # type: ignore
                         save_generated(cv.to_dict())
 
                     def _update():
