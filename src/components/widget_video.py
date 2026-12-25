@@ -1,9 +1,9 @@
 from nicegui import ui
 from pathlib import Path
 from collections.abc import Callable
-from typing import Optional
+from typing import Optional, Any
 
-type ClickCallback = Optional[Callable[[], None]]
+type ClickCallback = Optional[Callable[[], Any]]
 
 
 class VideoRow(ui.row):

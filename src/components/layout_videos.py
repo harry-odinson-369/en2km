@@ -4,16 +4,11 @@ from src.utils.file import pick
 import src.core.state as state
 from src.models.video import Video
 from src.components.widget_video import VideoRow
-import src.components.layout_transcribes as ts
-import src.components.layout_texts as tp
-import src.components.layout_video as vi
-import src.components.layout_audios as ap
+import src.components.layout as lo
 import src.services.gen as gen
 from src.utils.utils import to_key
 from src.services.gen import EventArgs
-import asyncio
 from collections.abc import Callable
-from contextlib import suppress
 
 refresh_list: Callable[[], object] | None = None
 
@@ -86,7 +81,7 @@ class Videos(ui.element):
                     row.classes(add="is-selected")
                 self._rows[video.key] = row
 
-    def generate(
+    async def generate(
         self,
         video: Video,
         cache: bool | None = None,
@@ -110,17 +105,15 @@ class Videos(ui.element):
                     else:
                         state.videos[video.key] = e.data
             if no_refresh != True:
-                ts.trigger_refresh_list()
+                lo.trigger_refresh_ui()
             self.render_list.refresh()
 
-        asyncio.create_task(
-            run.io_bound(
-                gen.generate,
-                video.path,
-                event=_cb,
-                cache=cache,
-                no_error=no_error,
-            )
+        await run.io_bound(
+            gen.generate,
+            video.path,
+            event=_cb,
+            cache=cache,
+            no_error=no_error,
         )
         return
 
@@ -136,10 +129,7 @@ class Videos(ui.element):
                 row.classes(add="is-selected")
             else:
                 row.classes(remove="is-selected")
-        ts.trigger_refresh_list()
-        tp.trigger_refresh_text()
-        ap.trigger_refresh_ui()
-        vi.trigger_refresh_ui()
+        lo.trigger_refresh_ui()
 
     def remove(self, video: Video) -> None:
         ct = state.ct()
@@ -155,22 +145,25 @@ class Videos(ui.element):
         next_key = next(iter(self._rows), None)
         if next_key in state.videos:
             self.select(state.videos[next_key])
-        ts.trigger_refresh_list()
-        tp.trigger_refresh_text()
-        ap.trigger_refresh_ui()
-        vi.trigger_refresh_ui()
+        lo.trigger_refresh_ui()
 
         if len(state.videos) == 0:
             self.render_list.refresh()
 
-    def add_videos(self, paths: list[str] | tuple[str, ...]) -> None:
+    async def add_videos(self, paths: list[str] | tuple[str, ...]) -> None:
         videos = [(to_key(p), Video(key=to_key(p), path=p)) for p in paths]
         state.videos.update(videos)
         self.render_list.refresh()
+
         for _, v in enumerate(state.videos.items()):
             if v[1].transcribe is None:
-                with suppress(Exception):
-                    self.generate(v[1], True, True, True)
+                await self.generate(v[1], True, True, True, True)
+
+        if state.cv() is None:
+            for idx, v in enumerate(state.videos.items()):
+                if idx == 0:
+                    self.select(v[1])
+                    break
 
     async def pick_video(self) -> None:
         selected = await pick(
@@ -178,12 +171,13 @@ class Videos(ui.element):
         )
         if not selected:
             return
-        self.add_videos([p for p in selected])
+        await self.add_videos([p for p in selected])
 
 
 @ui.refreshable
 def videos_ui() -> None:
     Videos()
+
 
 def refresh():
     videos_ui.refresh()

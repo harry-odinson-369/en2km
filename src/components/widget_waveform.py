@@ -65,8 +65,12 @@ class Waveform(ui.element):
         self.on("on_focus_regions_mode_change", self.handle_focus_regions_mode_change)
 
         with self:
-            self._mount: ui.element = ui.element("div").style(
-                f"width:100%;height:{height}px;"
+            self._mount: ui.element = (
+                ui.element("div")
+                .style(f"width:100%;height:{height}px;")
+                .classes(
+                    "w-full border border-slate-700/70 bg-black/50 overflow-hidden"
+                )
             )
 
     def handle_ready(self, e):

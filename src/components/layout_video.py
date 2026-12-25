@@ -33,14 +33,14 @@ class VideoPreview(ui.element):
     @ui.refreshable_method
     def render_ui(self):
         cv = state.cv()
-        if cv and cv.video_path:
+        if cv:
             with ui.element("div").classes(
                 "w-full flex-1 min-h-0 overflow-hidden flex items-center justify-center bg-black p-2"
             ):
                 self.video = ui.video(
-                    to_url_path(cv.video_path),
-                    controls=False,
-                    muted=True,
+                    to_url_path(cv.video_path or cv.path),
+                    controls=cv.video_path is None,
+                    muted=cv.video_path is not None,
                     autoplay=False,
                     loop=False,
                 ).classes("video-prev w-full h-full object-contain")

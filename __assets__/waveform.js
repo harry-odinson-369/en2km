@@ -1,4 +1,4 @@
-const REGION_FOCUS_COLOR = "rgba(250, 204, 21, 0.38)";   // Bright amber/gold fill
+const REGION_FOCUS_COLOR = "rgba(250, 204, 21, 0.28)";   // Bright amber/gold fill
 const REGION_INACTIVE_COLOR = "rgba(56, 189, 248, 0.14)"; // Dimmed slate-blue fill
 
 /**
@@ -360,11 +360,15 @@ class Waveform {
             container: this.containerEl,
             url: this.audio_url,
             height: this.height,
-            waveColor: '#cbd0d6',
-            progressColor: '#38bdf8',
-            cursorColor: '#f55742',
-            dragToSeek: true,
+            waveColor: '#475569',
+            progressColor: '#ffffff',
+            cursorColor: '#3b82f6',
             cursorWidth: 2,
+            barWidth: 2,
+            barGap: 1.5,
+            barRadius: 2,
+            normalize: true,
+            dragToSeek: true,
             plugins: [this.reg],
         });
         this.helper = new WaveformHelper({ wf: this });

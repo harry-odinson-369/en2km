@@ -20,6 +20,8 @@ def trigger_refresh_text() -> None:
 
 class TextPreview(ui.element):
 
+    default_text_input_classes = "w-full fit-textarea bg-black/50 text-white border border-slate-700/70 rounded-lg"
+
     def __init__(self):
         super().__init__()
 
@@ -50,7 +52,7 @@ class TextPreview(ui.element):
                                 ),
                             )
                             .props("borderless outlined")
-                            .classes("w-full fit-textarea bg-black text-white")
+                            .classes(self.default_text_input_classes)
                         )
                     else:
                         with ui.row(align_items="center").classes(
@@ -72,7 +74,7 @@ class TextPreview(ui.element):
                                 on_change=lambda e: self.on_khmer_change(e.value, tran),
                             )
                             .props("borderless outlined")
-                            .classes("w-full fit-textarea bg-black text-white")
+                            .classes(self.default_text_input_classes)
                         )
                     else:
                         with ui.row(align_items="center").classes(
@@ -133,6 +135,7 @@ class TextPreview(ui.element):
 @ui.refreshable
 def text_preview_ui():
     TextPreview()
+
 
 def refresh():
     text_preview_ui.refresh()
