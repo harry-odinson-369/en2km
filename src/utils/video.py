@@ -135,7 +135,7 @@ def __build_wavs(
     for idx, t in sorted(trans.items(), key=lambda x: int(x[0])):
         temp_dir = temp_path / f"{idx}"
         temp_dir.mkdir(exist_ok=True)
-        seg_wav: Path
+        seg_wav: Path | None = None
 
         gap = float(t.start_sec) - cursor_sec
 
@@ -145,7 +145,7 @@ def __build_wavs(
             wavs.append(gap_wav)
             cursor_sec += gap
 
-        if t.res_wav_path:
+        if t.res_wav_path and t.enabled_target:
             if len(t.regions) > 0:
                 reg_outs: list[Path] = []
                 for rdx, r in enumerate(t.regions):
@@ -186,11 +186,16 @@ def __build_wavs(
             else:
                 seg_wav = temp_dir / f"res_{idx}.wav"
                 _, _ = resample_audio(t.res_wav_path, seg_wav, t.speed)
-        else:
+        elif t.enabled_text:
             seg_wav = temp_dir / f"ref_{idx}.wav"
             _, _ = resample_audio(t.ref_wav_path, seg_wav)
 
-        wavs.append(seg_wav)
+        if seg_wav:
+            wavs.append(seg_wav)
+        else:
+            seg_wav = temp_dir / f"ref_{idx}.wav"
+            make_silence(t.end_sec - t.start_sec, seg_wav)
+            wavs.append(seg_wav)
 
         seg_dur = sf.info(str(seg_wav)).duration
         cursor_sec += seg_dur

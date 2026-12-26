@@ -4,6 +4,17 @@ import sys
 import shutil
 import site
 import os
+import json
+from src.utils.spinner import Spinner
+
+import warnings
+
+warnings.filterwarnings(
+    "ignore",
+    message=r".*torch\.jit\.script.*deprecated.*",
+    category=FutureWarning,
+    module=r"torch\.jit\._script",
+)
 
 ENV_NAME = "__py__"
 
@@ -20,10 +31,7 @@ PACKAGES: dict[str, str | None] = {
     "audio-separator[gpu]": None,
     "nvidia-cublas-cu12": None,
     "nvidia-cudnn-cu12": None,
-}
-
-EXTRA_CHECKS: dict[str, list[str]] = {
-    "audio-separator[gpu]": ["onnxruntime-gpu"],
+    "onnxruntime-gpu": None,
 }
 
 TORCH_INDEX_URL = "https://download.pytorch.org/whl/cu132"
@@ -46,6 +54,28 @@ def find_system_python() -> list[str]:
             return [found, "-3.12"] if candidate == "py" else [found]
 
     raise RuntimeError("Python 3.12 was not found on PATH to create venv.")
+
+
+def get_installed_versions(
+    venv_python: Path, packages: list[str]
+) -> dict[str, str | None]:
+    result = subprocess.run(
+        [str(venv_python), "-m", "pip", "list", "--format=json"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if result.returncode != 0:
+        return {pkg: None for pkg in packages}
+    installed = {
+        item["name"].lower().replace("_", "-"): item["version"]
+        for item in json.loads(result.stdout)
+    }
+    return {
+        pkg: installed.get(pkg.lower().replace("_", "-").replace("[gpu]", ""))
+        for pkg in packages
+    }
 
 
 def get_installed_version(venv_python: Path, package: str) -> str | None:
@@ -89,18 +119,16 @@ def attach_venv(site_packages: Path, venv_dir: Path) -> None:
 
 
 def has_cuda_torch(venv_python: Path) -> bool:
-    for pkg in TORCH_PACKAGES:
-        version = get_installed_version(venv_python, pkg)
-        if version is None or "+cu132" not in version:
-            return False
-    return True
+    versions = get_installed_versions(venv_python, TORCH_PACKAGES)
+    return all(
+        version is not None and "+cu132" in version for version in versions.values()
+    )
 
 
 def install_torch_cuda(venv_python: Path) -> None:
     if has_cuda_torch(venv_python):
         return
-
-    print("Installing CUDA 13.2 builds of torch, torchaudio, and torchvision...")
+    print("=> Installing CUDA 13.2 builds of torch, torchaudio, and torchvision...")
     subprocess.run(
         [
             str(venv_python),
@@ -108,7 +136,6 @@ def install_torch_cuda(venv_python: Path) -> None:
             "pip",
             "install",
             "--force-reinstall",
-            "--no-deps",
             *TORCH_PACKAGES,
             "--index-url",
             TORCH_INDEX_URL,
@@ -128,36 +155,25 @@ def setup() -> Path:
         return site_packages
 
     os.environ["EN2KM_SETUP_DONE"] = "1"
-    print("LOADING...")
 
     if not site_packages.is_dir():
-        print(f"Creating virtual environment in {venv_dir}...")
-        subprocess.run([*find_system_python(), "-m", "venv", str(venv_dir)], check=True)
-
-    to_install: list[str] = []
-    for pkg_spec, expected_version in PACKAGES.items():
-        base_name = pkg_spec.split("[", 1)[0]
-        check_names = [base_name, *EXTRA_CHECKS.get(pkg_spec, [])]
-
-        primary_version = get_installed_version(venv_python, base_name)
-        all_present = all(
-            get_installed_version(venv_python, name) is not None for name in check_names
-        )
-
-        if not all_present or (
-            expected_version is not None and primary_version != expected_version
-        ):
-            install_spec = (
-                f"{pkg_spec}=={expected_version}"
-                if expected_version is not None
-                else pkg_spec
+        with Spinner(f"Creating virtual environment in {venv_dir}..."):
+            subprocess.run(
+                [*find_system_python(), "-m", "venv", str(venv_dir)], check=True
             )
-            to_install.append(install_spec)
 
-    install_torch_cuda(venv_python)
+    with Spinner("Checking dependencies..."):
+        to_install: list[str] = []
+        info = get_installed_versions(venv_python, [k for k in PACKAGES])
+        for k, v in info.items():
+            version = PACKAGES[k]
+            if v is None:
+                to_install.append(f"{k}=={version}" if version is not None else k)
+            elif version is not None and v != version:
+                to_install.append(f"{k}=={version}")
 
     if to_install:
-        print(f"Installing packages: {', '.join(to_install)}")
+        print(f"=> Installing packages: {', '.join(to_install)}")
         subprocess.run(
             [
                 str(venv_python),
@@ -165,14 +181,14 @@ def setup() -> Path:
                 "pip",
                 "install",
                 "--force-reinstall",
-                "--no-deps",
                 *to_install,
             ],
             check=True,
         )
-    else:
-        print("PLEASE WAIT...")
 
-    attach_venv(site_packages, venv_dir)
+    install_torch_cuda(venv_python)    
+
+    with Spinner("Attaching venv..."):
+        attach_venv(site_packages, venv_dir)
 
     return site_packages

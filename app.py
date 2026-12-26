@@ -1,9 +1,9 @@
-from src.utils.setup import setup
+import src.utils.setup as setup
 
-setup()
+setup.setup()
 
-from nicegui import ui, app
 import sys
+from nicegui import ui, app
 from src.services.file import register_file_serve
 import src.utils.css as css
 import src.core.state as state
@@ -17,6 +17,8 @@ from src.components.layout_audios import audio_preview_ui
 from src.components.layout_video import video_preview_ui
 from src.components.layout_actions import actions_row
 
+TITLE = "EN2KM STUDIO"
+IS_RELOAD = not getattr(sys, "frozen", False)
 state.working_dir = "D:/Drama"
 
 register_file_serve(app)
@@ -26,11 +28,6 @@ register_wavform_js()
 
 @ui.page("/")
 def index() -> None:
-    main()
-
-
-@ui.refreshable
-def main():
     ui.dark_mode(value=True)
     css.load_css()
     ui.query(".nicegui-content").classes("p-0 gap-0")
@@ -46,6 +43,6 @@ def main():
 
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(
-        title="DUB Studio",
-        reload=getattr(sys, "frozen", False) == False,
+        title=TITLE,
+        reload=IS_RELOAD,
     )

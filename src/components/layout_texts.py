@@ -26,7 +26,7 @@ class TextPreview(ui.element):
         super().__init__()
 
         global refresh_text
-        refresh_text = self.render_text.refresh
+        refresh_text = self.render_text.refresh # type: ignore
 
         self.classes("w-full h-full")
 
