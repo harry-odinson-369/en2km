@@ -28,7 +28,7 @@ RESPONSE ONLY FOLLOWING THIS JSON ARRAY FORMAT:
 ]
 """
 
-TRANSLATION_PROMPT_TEXT = """Translate each entry's `text` into natural spoken Khmer dubbing dialogue and place the Khmer translation in `target`. Respond ONLY with valid JSON in the exact input format, keeping all other fields unchanged.
+TRANSLATION_PROMPT_TEXT = """Translate each entry's [text] into natural spoken Khmer dubbing dialogue and place the Khmer translation in [target]. Respond ONLY with valid JSON in the exact input format, keeping all other fields unchanged.
 
 Dubbing & Lip-Sync Timing Guidelines
 1. **Strict Spoken Duration Matching (Crucial for TTS):**
@@ -41,7 +41,7 @@ Dubbing & Lip-Sync Timing Guidelines
 3. **TTS-Ready Khmer Formatting (For Voice Cloning):**
    - Write solely in Khmer script—transliterate English/sci-fi proper names phonetically into natural Khmer (e.g., Bene Gesserit -> បេណេ ហ្សេសឺរីត, Spacing Guild -> សម្ព័ន្ធអវកាស / ស្ពេស៊ីង ហ្គីល, Alia -> អាលីយ៉ា) so the TTS model pronounces them smoothly.
    - Spell out numbers, symbols, and abbreviations in spoken Khmer words.
-   - Use spaces and commas (`,`) strategically to mark natural breath pauses, and avoid parentheses, brackets, or stage notes inside `target`.
+   - Use spaces and commas strategically to mark natural breath pauses, and avoid parentheses, brackets, or stage notes inside [target].
 """
 
 client = genai.Client(api_key=API_KEY)

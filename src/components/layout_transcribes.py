@@ -13,7 +13,7 @@ from src.services.tsl import TRANSLATION_PROMPT_TEXT
 import asyncio
 from src.models.event import EventArgs
 import src.services.gen as gen
-from src.utils.utils import set_ignore_pointer, confirm
+from src.utils.utils import set_ignore_pointer, confirm, is_local_host
 
 refresh_list: Callable[[], object] | None = None
 refresh_actions: Callable[[], object] | None = None
@@ -139,7 +139,7 @@ class Transcribes(ui.element):
                             ap.trigger_refresh_khmer_audio_ui()
                         if e.data:
                             if state.videos[e.data.video_key].transcribe:
-                                state.videos[e.data.video_key].transcribe[i] = e.data # type: ignore
+                                state.videos[e.data.video_key].transcribe[i] = e.data  # type: ignore
                         save_generated(cv.to_dict())
 
                     def _update():
@@ -203,8 +203,14 @@ class Transcribes(ui.element):
 
             with ui.row().classes("w-full justify-end gap-2 shrink-0"):
 
-                def copy_prompt():
-                    ui.clipboard.write(TRANSLATION_PROMPT_TEXT + f'\n"{text}"')
+                async def copy_prompt():
+                    is_local = await is_local_host()
+                    if is_local:
+                        ui.clipboard.write(TRANSLATION_PROMPT_TEXT + f'\n"{text}"')
+                    else:
+                        await ui.run_javascript(
+                            f'navigator.clipboard.writeText(`{TRANSLATION_PROMPT_TEXT + f'\n"{text}"'}`)'
+                        )
                     ui.notify("Copied to clipboard!")
 
                 def save():
