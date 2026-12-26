@@ -190,6 +190,7 @@ class Transcribes(ui.element):
             for _, v in cv.transcribe.items():
                 dictionary[v.index] = {
                     "key": v.video_key,
+                    "duration_sec": v.duration_sec,
                     "text": v.text,
                     "target": v.target,
                 }

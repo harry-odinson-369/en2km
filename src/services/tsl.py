@@ -28,13 +28,20 @@ RESPONSE ONLY FOLLOWING THIS JSON ARRAY FORMAT:
 ]
 """
 
-TRANSLATION_PROMPT_TEXT = """Translate each entry's `text` into natural spoken Khmer dubbing dialogue and put the Khmer translation in `target`. Response only valid JSON in the exact input format with all other fields unchanged.
+TRANSLATION_PROMPT_TEXT = """Translate each entry's `text` into natural spoken Khmer dubbing dialogue and place the Khmer translation in `target`. Respond ONLY with valid JSON in the exact input format, keeping all other fields unchanged.
 
-Dubbing & Conversational Guidelines
-- **Speaker & Relationship Awareness:** Track turn-taking and power dynamics across consecutive lines:
-  - Royal/court scenes (e.g., monarch, heir, advisor): use respectful/royal pronouns where appropriate (e.g., បពិត្រព្រះមហាក្សត្រ, ព្រះអង្គ, យើង) while keeping rhythm natural.
-  - Street/shop/banter scenes (e.g., blacksmith/repairman, noble/dragon): use natural, punchy spoken Khmer (e.g., ខ្ញុំ, ឯង, នាង) matching each character's attitude (sarcasm, annoyance, urgency, flirtation).
-- **Natural Spoken Flow:** Avoid stiff literal/bookish phrasing. Use idiomatic Khmer particles and contractions that sound good read aloud.
+Dubbing & Lip-Sync Timing Guidelines
+1. **Strict Spoken Duration Matching (Crucial for TTS):**
+   - Keep each Khmer line concise so its spoken syllable count and speaking time closely match the original English line (aim for ≤ 1.1x the English length).
+   - Drop redundant filler words and use natural spoken Khmer phrasing rather than word-for-word literal translations so voice-over dubbing fits without rushing.
+2. **Speaker & Relationship Awareness:**
+   - Track turn-taking, tone, and power dynamics across consecutive lines:
+     * Royal / Imperial / Noble scenes (e.g., Emperor, Regent, Bene Gesserit, royal court): use dignified, authoritative Khmer pronouns and court phrasing (e.g., ព្រះអង្គ, ព្រះចៅអធិរាជ, ម្ចាស់ក្សត្រី, យើង) without becoming overly wordy.
+     * Casual / Street / Banter scenes (e.g., shopkeeper, rivals, action banter): use punchy, natural everyday Khmer (e.g., ខ្ញុំ, ឯង, នាង, លោក) matching the character's emotion (sarcasm, anger, urgency, warning).
+3. **TTS-Ready Khmer Formatting (For Voice Cloning):**
+   - Write solely in Khmer script—transliterate English/sci-fi proper names phonetically into natural Khmer (e.g., Bene Gesserit -> បេណេ ហ្សេសឺរីត, Spacing Guild -> សម្ព័ន្ធអវកាស / ស្ពេស៊ីង ហ្គីល, Alia -> អាលីយ៉ា) so the TTS model pronounces them smoothly.
+   - Spell out numbers, symbols, and abbreviations in spoken Khmer words.
+   - Use spaces and commas (`,`) strategically to mark natural breath pauses, and avoid parentheses, brackets, or stage notes inside `target`.
 """
 
 client = genai.Client(api_key=API_KEY)

@@ -112,8 +112,6 @@ def _generate_khmer_audio(tran: Transcribe, event: EventCallback[str] | None = N
     result = tts.generate(
         text=tran.target,
         output=out_file,
-        prompt_text=tran.text,
-        prompt_wav=tran.ref_wav_path,
         ref_wav=tran.ref_wav_path,
     )
     event_args.state = "done"
