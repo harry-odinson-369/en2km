@@ -3,7 +3,7 @@ from src.utils.setup import setup
 setup()
 
 from nicegui import ui, app
-
+import sys
 from src.services.file import register_file_serve
 import src.utils.css as css
 import src.core.state as state
@@ -23,6 +23,7 @@ register_file_serve(app)
 register_files_assets(app)
 register_wavform_js()
 
+
 @ui.page("/")
 def index() -> None:
     main()
@@ -39,13 +40,12 @@ def main():
         texts=text_preview_ui,
         audios=audio_preview_ui,
         video=video_preview_ui,
-        actions=actions_row
+        actions=actions_row,
     )
 
 
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(
         title="DUB Studio",
-        reload=True,
+        reload=getattr(sys, "frozen", False) == False,
     )
-
