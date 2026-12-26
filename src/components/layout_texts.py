@@ -61,9 +61,15 @@ class TextPreview(ui.element):
                             )
             with spl2.after:
                 with ui.column().classes("w-full h-full gap-0 p-2 flex-nowrap"):
-                    with ui.row(align_items="center").classes("mb-2"):
-                        ui.label("Khmer").classes("font-bold leading-tight shrink-0")
-                        self.render_gen_btn()
+                    with ui.row(align_items="center").classes(
+                        "mb-2 justify-between w-full"
+                    ):
+                        with ui.row(align_items="center"):
+                            ui.label("Khmer").classes(
+                                "font-bold leading-tight shrink-0"
+                            )
+                            self.render_generate_btn()
+                        self.render_ultimate_button()
 
                     if tran is not None:
                         self.khmer_text_input = (
@@ -83,7 +89,7 @@ class TextPreview(ui.element):
                             )
 
     @ui.refreshable_method
-    def render_gen_btn(self):
+    def render_generate_btn(self):
         ct = state.ct()
         if ct:
             has_target = len(ct.target.strip().replace(" ", "")) != 0
@@ -97,9 +103,30 @@ class TextPreview(ui.element):
                 return
             else:
                 with ui.element("div").on("click", lambda: self.generate(ct)).classes(
-                    "hover:bg-blue-500 hover:text-white text-blue-400 px-2 cursor-pointer duration-300 rounded-md"
+                    "hover:bg-blue-500 hover:text-white text-blue-300 px-2 cursor-pointer duration-300 rounded-md"
                 ):
                     ui.label("Generate")
+
+    @ui.refreshable_method
+    def render_ultimate_button(self):
+        ct = state.ct()
+        if ct:
+            with ui.row(align_items="center").classes("gap-1"):
+                self.ultimate_switch = (
+                    ui.checkbox(
+                        value=ct.ultimate_clone,
+                        on_change=lambda e: self.on_ultimate_change(ct, e.value == True),  # type: ignore
+                    )
+                    .props("dense size=sm")
+                    .classes("m-0 p-0 w-auto shrink-1")
+                )
+                ui.label("Ultimate Clone").classes("text-white/80")
+
+    @async_debounce(0.5)
+    def on_ultimate_change(self, ct: Transcribe, v: bool):
+        ct.ultimate_clone = v
+        self.render_ultimate_button.refresh()
+        save_generated(state.videos[ct.video_key].to_dict())
 
     @async_debounce(0.5)
     def on_en_change(self, e: str, tran: Transcribe):
@@ -111,7 +138,7 @@ class TextPreview(ui.element):
     def on_km_change(self, e: str, tran: Transcribe):
         tran.target = e
         self.khmer_text_input.update()
-        self.render_gen_btn.refresh()
+        self.render_generate_btn.refresh()
         ts.trigger_refresh_list()
         save_generated(state.videos[tran.video_key].to_dict())
 
@@ -129,7 +156,7 @@ class TextPreview(ui.element):
                 ct = state.ct()
                 if ct and ct.index == tran.index:
                     ap.trigger_refresh_khmer_audio_ui()
-                    self.render_gen_btn.refresh()
+                    self.render_generate_btn.refresh()
                 ts.trigger_refresh_list()
 
         asyncio.create_task(run.io_bound(gen.generate_khmer_audio, tran, _cb))

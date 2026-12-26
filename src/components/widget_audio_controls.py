@@ -84,7 +84,7 @@ class AudioControls(ui.element):
                             self.speed_input = (
                                 ui.input(
                                     value=str(self.transcribe.speed),
-                                    on_change=lambda e: self.on_speed_change(e.value),
+                                    on_change=lambda e: self.on_speed_change(e.value), # type: ignore
                                 )
                                 .props(
                                     f'dense borderless onwheel="this.blur()" step="0.01" type="number" hide-bottom-space input-class="text-xs font-mono text-gray-200 p-0 tabular-nums "'

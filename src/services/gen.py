@@ -113,6 +113,8 @@ def _generate_khmer_audio(tran: Transcribe, event: EventCallback[str] | None = N
         text=tran.target,
         output=out_file,
         ref_wav=tran.ref_wav_path,
+        prompt_text=tran.text if tran.ultimate_clone == True else None,
+        prompt_wav=tran.ref_wav_path if tran.ultimate_clone == True else None,
     )
     event_args.state = "done"
     event_args.step = ""

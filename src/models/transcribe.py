@@ -20,6 +20,7 @@ class Transcribe:
     speed: float = 1.0
     enabled_text: bool = True
     enabled_target: bool = True
+    ultimate_clone: bool = True
 
     def __init__(
         self,
@@ -38,6 +39,7 @@ class Transcribe:
         speed: float = 1.0,
         enabled_text: bool = True,
         enabled_target: bool = True,
+        ultimate_clone: bool = True,
     ):
         self.index = index
         self.start_sec = start_sec
@@ -54,6 +56,7 @@ class Transcribe:
         self.speed = speed
         self.enabled_text = enabled_text
         self.enabled_target = enabled_target
+        self.ultimate_clone = ultimate_clone
 
     @staticmethod
     def parse(source: dict[str, Any] | str, video_key: str | None = None):
@@ -97,6 +100,7 @@ class Transcribe:
             speed=data.get("speed", 1.0),
             enabled_text=data.get("enabled_text", True),
             enabled_target=data.get("enabled_target", True),
+            ultimate_clone=data.get("ultimate_clone", True),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -117,6 +121,7 @@ class Transcribe:
             "speed": self.speed,
             "enabled_text": self.enabled_text,
             "enabled_target": self.enabled_target,
+            "ultimate_clone": self.ultimate_clone,
             "regions": regs,
         }
 

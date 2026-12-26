@@ -9,6 +9,7 @@ import asyncio
 from functools import wraps
 from nicegui import context
 import inspect
+import asyncio
 
 
 def to_key(path: str | Path | None = None) -> str:
@@ -100,3 +101,8 @@ def async_debounce(wait: float):
         return debounced
 
     return decorator
+
+async def is_local_host():
+    local_hosts = ("127.0.0.1", "::1", "localhost")
+    hostname = await ui.run_javascript("new URL(window.location.href).hostname")
+    return hostname in local_hosts

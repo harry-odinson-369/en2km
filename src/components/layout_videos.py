@@ -14,13 +14,16 @@ from typing import Any
 refresh_list: Callable[[], object] | None = None
 generate_transcribe: Callable[[Video], Any] | None = None
 
+
 def trigger_refresh_list() -> None:
     if refresh_list is not None:
         refresh_list()
 
+
 async def trigger_generate_transcribe(video: Video):
     if generate_transcribe:
         await generate_transcribe(video)
+
 
 class Videos(ui.element):
     def __init__(self) -> None:
@@ -145,7 +148,8 @@ class Videos(ui.element):
         cv = state.cv()
         if cv is not None and video.key == cv.key:
             state.current_video = None
-        state.videos.pop(video.key)
+        if cv:
+            state.videos.pop(video.key)
         row = self._rows.pop(video.key, None)
         if row is not None:
             row.delete()
@@ -174,7 +178,7 @@ class Videos(ui.element):
 
     async def pick_video(self) -> None:
         selected = await pick(
-            title="Video Selection", filetypes=[("Video files", "*.mp4 *.MP4 *.wav")]
+            title="Video Selection", allowed_ext=[".mp4", ".MP4"]
         )
         if not selected:
             return

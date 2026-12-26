@@ -1,6 +1,8 @@
 from src.models.video import Video
 from src.models.transcribe import Transcribe
 
+working_dir = "."
+
 videos: dict[str, Video] = {}
 
 current_video: Video | None = None

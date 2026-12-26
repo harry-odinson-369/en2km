@@ -14,6 +14,7 @@ class Video:
     video_vocals_path: str | None = None
     instrumental_path: str | None = None
     vocals_path: str | None = None
+    output_path: str | None = None
     transcribe: dict[int, Transcribe] | None = None
 
     def __init__(
@@ -26,6 +27,7 @@ class Video:
         video_vocals_path: str | None = None,
         instrumental_path: str | None = None,
         vocals_path: str | None = None,
+        output_path: str | None = None,
         transcribe: dict[int, Transcribe] | None = None,
     ) -> None:
         self.key = key
@@ -36,6 +38,7 @@ class Video:
         self.video_vocals_path = video_vocals_path
         self.instrumental_path = instrumental_path
         self.vocals_path = vocals_path
+        self.output_path = output_path
         self.transcribe = transcribe
 
     def isNone(self) -> bool:
@@ -60,7 +63,13 @@ class Video:
         path = data.get("path", "")
         key = data.get("key") or to_key(path)
 
-        video = Video(
+        trans: dict[str, dict[str, Any]] = data.get("transcribe", {})
+        transcribe: dict[int, Transcribe] = {}
+        if trans:
+            for k, v in enumerate(trans.items()):
+                transcribe[k] = Transcribe.parse(v[1], key)
+
+        return Video(
             key=key,
             path=path,
             event=event,
@@ -69,16 +78,9 @@ class Video:
             video_vocals_path=data.get("video_vocals_path"),
             instrumental_path=data.get("instrumental_path"),
             vocals_path=data.get("vocals_path"),
+            output_path=data.get("output_path"),
+            transcribe=transcribe,
         )
-
-        trans: dict[str, dict[str, Any]] = data.get("transcribe", {})
-        if trans:
-            transcribe: dict[int, Transcribe] = {}
-            transcribe.update(
-                [(int(k), Transcribe.parse(v, video.key)) for k, v in trans.items()]
-            )
-            video.transcribe = transcribe
-        return video
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -89,23 +91,14 @@ class Video:
             "video_vocals_path": self.video_vocals_path,
             "instrumental_path": self.instrumental_path,
             "vocals_path": self.vocals_path,
+            "output_path": self.output_path,
         }
         if self.transcribe:
             trans: dict[str, dict[str, Any]] = {}
-            trans.update([(str(k), v.to_dict()) for k, v in self.transcribe.items()])
+            for k, v in self.transcribe.items():
+                trans[str(k)] = v.to_dict()
             payload["transcribe"] = trans
         return payload
 
     def to_json(self, *, indent: int | None = None) -> str:
         return json.dumps(self.to_dict(), indent=indent)
-
-    def __repr__(self) -> str:
-        return (
-            "Video("
-            f"key={self.key!r},"
-            f"path={self.path!r},"
-            f"audio_path={self.audio_path!r},"
-            f"video_path={self.video_path!r},"
-            f"transcribe={self.transcribe},"
-            ")"
-        )

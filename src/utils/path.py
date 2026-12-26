@@ -11,7 +11,7 @@ def get_app_dir() -> Path:
 
 
 def get_default_output_dir():
-    dir = get_app_dir() / ".output"
+    dir = get_app_dir() / "_output"
     dir.mkdir(parents=True, exist_ok=True)
     return dir
 
@@ -68,7 +68,7 @@ def resolve_output_file(
 def get_output_dir(file: Path | str, include_folder_name: bool = True):
     file_path = Path(file)
     extension = file_path.suffix.split(".")[0]
-    output = file_path.parent / ".output"
+    output = file_path.parent / "_output"
     if include_folder_name == True:
         return output / file_path.name.replace(f".{extension}", f"_{extension}")
     return output
