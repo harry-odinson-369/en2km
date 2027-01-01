@@ -35,12 +35,12 @@ def save_generated(video: dict[str, Any]):
 
 
 def format_timecode(seconds: float) -> str:
-    total = max(0.0, float(seconds or 0.0))
+    total = round(max(0.0, float(seconds or 0.0)), 2)
     hours, rem = divmod(total, 3600)
     mins, secs = divmod(rem, 60)
     if hours >= 1:
-        return f"{int(hours)}:{int(mins):02d}:{secs:04.1f}"
-    return f"{int(mins):02d}:{secs:04.1f}"
+        return f"{int(hours)}:{int(mins):02d}:{secs:05.2f}"
+    return f"{int(mins):02d}:{secs:05.2f}"
 
 
 def set_ignore_pointer(element: ui.element, ignoring: bool) -> None:
@@ -56,7 +56,7 @@ def set_ignore_pointer(element: ui.element, ignoring: bool) -> None:
 
 
 async def confirm(
-    message: str, confirm_text: str = "OK", color: str = "positive"
+    message: str, confirm_text: str = "OK", color: str = "blue-500"
 ) -> bool:
     with ui.dialog() as dialog, ui.card():
         ui.label(message)

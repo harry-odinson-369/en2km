@@ -1,6 +1,5 @@
 import src.services.stt as stt
 import src.services.uvr as uvr
-import src.services.tsl as tsl
 import src.services.tts as tts
 
 import src.core.state as state
@@ -30,13 +29,12 @@ def generate(
     event: Optional[EventCallback[Video]] = None,
     cache: Optional[bool] = None,
     no_error: Optional[bool] = None,
-    with_translate: Optional[bool] = None,
 ) -> Video | None:
     if locker.locked():
         ui.notify("Generator is currently busy!")
         raise TimeoutError("Generator is currently busy!")
     with locker:
-        result = _generate(videofile, event, cache, no_error, with_translate)
+        result = _generate(videofile, event, cache, no_error)
     return result
 
 
@@ -66,7 +64,7 @@ def generate_all_khmer_audio(
             continue
         tran[1].res_wav_path = None
         tran[1].event = EventArgs[str](state="idle", step="Pending")
-    
+
     if update:
         update()
 
@@ -128,7 +126,6 @@ def _generate(
     event: Optional[EventCallback[Video]] = None,
     cache: Optional[bool] = None,
     no_error: Optional[bool] = None,
-    with_translate: Optional[bool] = None,
 ) -> Video | None:
     file = pathutils.validate_file_path(videofile)
 
@@ -215,23 +212,6 @@ def _generate(
 
     for _, v in stt_results.items():
         v.video_key = video_obj.key
-
-    if with_translate == True:
-        try:
-            event_args.step = "Translating transcribe"
-            dictionary: dict[int, dict[str, Any]] = {}
-            for _, v in stt_results.items():
-                dictionary[v.index] = {"key": v.video_key, "text": v.text, "target": ""}
-            text = json.dumps(dictionary, ensure_ascii=False, indent=2)
-            results: dict[str, Any] | None = tsl.translate(text)
-            if results is not None:
-                for k, v in results.items():
-                    if isinstance(v, dict):
-                        target = v.get("target", None)
-                        if target:
-                            stt_results[int(k)].target = target
-        except:
-            print("")
 
     video_obj.transcribe = stt_results
 

@@ -8,12 +8,13 @@ import src.components.layout_texts as tp
 import src.components.layout_audios as ap
 import json
 from typing import Any
-from src.utils.utils import is_valid_json, save_generated
-from src.services.tsl import TRANSLATION_PROMPT_TEXT
+from src.utils.utils import save_generated
 import asyncio
 from src.models.event import EventArgs
 import src.services.gen as gen
-from src.utils.utils import set_ignore_pointer, confirm, is_local_host
+from src.utils.utils import set_ignore_pointer, confirm
+from src.services.align import auto_create_regions
+from src.components.widget_transcription_dialog import TranscriptionDialog
 
 refresh_list: Callable[[], object] | None = None
 refresh_actions: Callable[[], object] | None = None
@@ -138,8 +139,12 @@ class Transcribes(ui.element):
                         if ct and ct.index == i:
                             ap.trigger_refresh_khmer_audio_ui()
                         if e.data:
-                            if state.videos[e.data.video_key].transcribe:
-                                state.videos[e.data.video_key].transcribe[i] = e.data  # type: ignore
+                            trans = state.videos[e.data.video_key].transcribe
+                            if trans:
+                                trans[e.data.index].res_wav_path = e.data.res_wav_path
+                                trans[e.data.index].regions = auto_create_regions(
+                                    trans[e.data.index]
+                                )
                         save_generated(cv.to_dict())
 
                     def _update():
@@ -177,55 +182,7 @@ class Transcribes(ui.element):
             return
         if cv.transcribe is None:
             return
-        with (
-            ui.dialog() as dialog,
-            ui.card()
-            .style("width: 90vw; max-width: 1100px; height: 85vh;")
-            .classes(
-                "flex flex-col flex-nowrap gap-2 p-4 bg-gray-900 text-white overflow-hidden"
-            ),
-        ):
-            ui.label("Transcription").classes("font-bold text-base shrink-0")
-            dictionary: dict[int, dict[str, Any]] = {}
-            for _, v in cv.transcribe.items():
-                dictionary[v.index] = {
-                    "key": v.video_key,
-                    "start_sec": v.start_sec,
-                    "end_sec": v.end_sec,
-                    "duration_sec": v.duration_sec,
-                    "text": v.text,
-                    "target": v.target,
-                }
-            text = json.dumps(dictionary, ensure_ascii=False, indent=2)
-            box = (
-                ui.textarea(value=text)
-                .props("dark outlined dense hide-bottom-space autofocus")
-                .classes("w-full fit-textarea bg-black/70")
-            )
-
-            with ui.row().classes("w-full justify-end gap-2 shrink-0"):
-
-                async def copy_prompt():
-                    is_local = await is_local_host()
-                    if is_local:
-                        ui.clipboard.write(TRANSLATION_PROMPT_TEXT + f'\n"{text}"')
-                    else:
-                        await ui.run_javascript(
-                            f'navigator.clipboard.writeText(`{TRANSLATION_PROMPT_TEXT + f'\n"{text}"'}`)'
-                        )
-                    ui.notify("Copied to clipboard!")
-
-                def save():
-                    val = box.value
-                    if is_valid_json(val) == False:
-                        ui.notify("Invalid json format!", color="red-500")
-                        return
-                    dialog.submit(val)
-
-                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
-                ui.button("Copy Prompt", on_click=copy_prompt, color="green-700")
-                ui.button("Save", on_click=save, color="blue-600")
-
+        dialog = TranscriptionDialog()
         res = await dialog
         if res is None:
             return
@@ -241,7 +198,6 @@ class Transcribes(ui.element):
                         index = int(k)
                         if index in cv.transcribe:
                             cv.transcribe[index].target = target
-
         tp.trigger_refresh_text()
         ap.trigger_refresh_ui()
         self.render_list.refresh()

@@ -26,12 +26,13 @@ class Waveform(ui.element):
         speed: float = 1.0,
         load_regions: bool = True,
         video_class: str = ".video-prev",
-        on_regions_change: Callable[[list[RegionSegment]], None] | None = None,
-        on_ready: Callable[[float], None] | None = None,
-        on_play_change: Callable[[bool], None] | None = None,
-        on_time_change: Callable[[float, float], None] | None = None,
-        on_focus_regions_mode_change: Callable[[bool], None] | None = None,
-        on_speed_change: Callable[[float], None] | None = None,
+        on_regions_change: Callable[[list[RegionSegment]], Any] | None = None,
+        on_ready: Callable[[float], Any] | None = None,
+        on_play_change: Callable[[bool], Any] | None = None,
+        on_time_change: Callable[[float, float], Any] | None = None,
+        on_focus_regions_mode_change: Callable[[bool], Any] | None = None,
+        on_speed_change: Callable[[float, bool], Any] | None = None,
+        on_focus_region_change: Callable[[dict[str, Any] | None], Any] | None = None
     ) -> None:
         super().__init__("div")
 
@@ -49,6 +50,7 @@ class Waveform(ui.element):
         self.total_time = 0.0
         self.regions: list[RegionSegment] = regions or []
         self.load_cache = load_regions
+        self.current_region: dict[str, Any] | None = None
 
         self.on_ready = on_ready
         self.on_play_change = on_play_change
@@ -56,6 +58,7 @@ class Waveform(ui.element):
         self.on_time_change = on_time_change
         self.on_speed_change = on_speed_change
         self.on_focus_regions_mode_change = on_focus_regions_mode_change
+        self.on_focus_region_change = on_focus_region_change
 
         self.on("on_ready", self.handle_ready)
         self.on("play_change", self.handle_play_change)
@@ -63,6 +66,7 @@ class Waveform(ui.element):
         self.on("time_change", self.handle_time_change)
         self.on("speed_change", self.handle_speed_change)
         self.on("on_focus_regions_mode_change", self.handle_focus_regions_mode_change)
+        self.on("on_focus_region_change", self.handle_focus_region)
 
         with self:
             self._mount: ui.element = (
@@ -88,8 +92,9 @@ class Waveform(ui.element):
     def handle_speed_change(self, e):
         sp = _get_detail(e, "speed", 1.0)
         self.speed = sp
+        is_global = _get_detail(e, "is_global", True)
         if self.on_speed_change:
-            self.on_speed_change(self.speed)
+            self.on_speed_change(self.speed, is_global)
 
     def handle_regions_change(self, e):
         regs = _get_detail(e, "regions", [])
@@ -111,6 +116,11 @@ class Waveform(ui.element):
         self.total_time = dur
         if self.on_time_change:
             self.on_time_change(cur, dur)
+
+    def handle_focus_region(self, e):
+        self.current_region = _get_detail(e, "region", None)
+        if self.on_focus_region_change:
+            self.on_focus_region_change(self.current_region)
 
     async def load(self) -> None:
         resolved = Path(self.file).expanduser()

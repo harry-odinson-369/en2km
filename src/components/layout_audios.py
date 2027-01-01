@@ -9,13 +9,16 @@ from src.models.transcribe import Transcribe
 refresh_ui: Callable[[], Any] | None = None
 refresh_khmer_audio_ui: Callable[[], Any] | None = None
 
+
 def trigger_refresh_ui():
     if refresh_ui is not None:
         refresh_ui()
 
+
 def trigger_refresh_khmer_audio_ui():
     if refresh_khmer_audio_ui:
         refresh_khmer_audio_ui()
+
 
 class AudioPreview(ui.element):
     def __init__(self):
@@ -57,6 +60,7 @@ class AudioPreview(ui.element):
                 enabled=ct.enabled_text,
                 disable_regions_controls=True,
                 load_regions=False,
+                apply_speed=False,
                 on_enable_change=lambda val: self.on_english_enable_change(val, ct),
             )
             self.render_khmer_audio()

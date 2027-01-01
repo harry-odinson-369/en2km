@@ -61,6 +61,7 @@ def transcribe(
         language=language,
         vad_filter=vad_filter,
         vad_parameters=vad_parameters,
+        word_timestamps=True,
     )
 
     segments = list(results)
@@ -71,16 +72,18 @@ def transcribe(
     output.mkdir(parents=True, exist_ok=True)
 
     for i, seg in enumerate(segments):
-        start_ms = seg.start * 1000
-        end_ms = seg.end * 1000
+        w_start = seg.words[0].start if seg.words else seg.start
+        w_end = seg.words[-1].end if seg.words else seg.end
+        start_ms = w_start * 1000
+        end_ms = w_end * 1000
         ref_path = str(output.joinpath(f"ref_{i}.wav"))
         vocals_audio[start_ms:end_ms].export(ref_path, format="wav")
 
         mapped[i] = Transcribe(
             index=i,
-            start_sec=seg.start,
-            end_sec=seg.end,
-            duration_sec=round(seg.end - seg.start, 2),
+            start_sec=w_start,
+            end_sec=w_end,
+            duration_sec=round(w_end - w_start, 2),
             ref_wav_path=ref_path,
             res_wav_path=None,
             text=seg.text.strip(),

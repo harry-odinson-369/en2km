@@ -42,6 +42,34 @@ class WaveformHelper {
         this.wf = wf;
     }
 
+    _update_region_label = (r) => {
+        if (!r) return;
+        const speed = this.wf.regions_speed[r.id] ?? 1.0;
+        const rawDur = Math.max(0, (r.end || 0) - (r.start || 0));
+        const finalDur = rawDur / speed;
+
+        const badge = document.createElement("div");
+        badge.textContent = `${finalDur.toFixed(2)}s • ${speed.toFixed(2)}x`;
+        Object.assign(badge.style, {
+            position: "absolute",
+            top: "2px",
+            left: "4px",
+            padding: "1px 5px",
+            borderRadius: "4px",
+            background: "rgba(15, 23, 42, 0.85)",
+            color: "#e2e8f0",
+            fontSize: "10px",
+            fontFamily: "monospace",
+            lineHeight: "1.3",
+            whiteSpace: "nowrap",
+            pointerEvents: "none", // Lets you drag/click the region underneath smoothly
+            userSelect: "none",
+        });
+
+        r.setOptions({ content: badge });
+    }
+
+
     _get_merged_interval = () => {
         const intervals = this.wf.reg
             .getRegions()
@@ -72,27 +100,41 @@ class WaveformHelper {
         return reg;
     }
 
-    _get_total_regions_time = (adjustForSpeed = true) => {
-        const intervals = this._get_merged_interval();
-        const rawTotal = intervals.reduce((sum, interval) => sum + (interval.end - interval.start), 0);
-        return adjustForSpeed ? rawTotal / this.wf.ws.getPlaybackRate() : rawTotal;
+    _get_sorted_regions_with_speed = () => {
+        return this.wf.reg
+            .getRegions()
+            .filter((r) => typeof r.end === 'number' && r.end > r.start)
+            .map((r) => ({
+                id: r.id,
+                start: r.start,
+                end: r.end,
+                speed: this.wf.regions_speed[r.id] ?? 1.0,
+            }))
+            .sort((a, b) => a.start - b.start);
+    }
+
+    _get_total_regions_time = () => {
+        return this._get_sorted_regions_with_speed().reduce(
+            (sum, item) => sum + (item.end - item.start) / item.speed,
+            0
+        );
     };
 
-    _get_current_regions_time = (adjustForSpeed = true) => {
-        const intervals = this._get_merged_interval();
+    _get_current_regions_time = () => {
+        const items = this._get_sorted_regions_with_speed();
         const currentTime = this.wf.ws.getCurrentTime();
-        let elapsedRaw = 0;
-        for (const interval of intervals) {
-            if (currentTime >= interval.end) {
-                elapsedRaw += interval.end - interval.start;
-            } else if (currentTime > interval.start) {
-                elapsedRaw += currentTime - interval.start;
+        let elapsed = 0;
+        for (const item of items) {
+            if (currentTime >= item.end) {
+                elapsed += (item.end - item.start) / item.speed;
+            } else if (currentTime > item.start) {
+                elapsed += (currentTime - item.start) / item.speed;
                 break;
             } else {
                 break;
             }
         }
-        return adjustForSpeed ? elapsedRaw / this.wf.ws.getPlaybackRate() : elapsedRaw;
+        return elapsed;
     }
 
     _emit_time = () => {
@@ -129,9 +171,11 @@ class WaveformHelper {
         __send_time();
     }
 
-
     _emit_speed = () => {
-        this.wf.emit("speed_change", { speed: this.wf.ws.getPlaybackRate() });
+        const speed = this.wf.current_region
+            ? (this.wf.regions_speed[this.wf.current_region.id] ?? 1.0)
+            : this.wf.ws.getPlaybackRate();
+        this.wf.emit("speed_change", { speed, is_global: this.wf.current_region === undefined });
     }
 
     _emit_regions = () => {
@@ -152,10 +196,13 @@ class WaveformHelper {
         });
         this.wf.current_region = r ? this._get_region_format(r) : undefined;
         if (this.wf.current_region) {
+            const sp = this.wf.regions_speed[this.wf.current_region.id] ?? 1.0;
+            this.wf.ws.setPlaybackRate(sp);
             this.wf.ws.setTime(this.wf.current_region.start);
         }
         this._emit_speed();
         this._emit_time();
+        this.wf.emit("on_focus_region_change", { region: this.wf.current_region })
     }
 
     _show_region_menu = (x, y, r) => {
@@ -221,25 +268,34 @@ class WaveformRegionsListener {
                 this.wf.helper._set_focus_region(r);
                 this.wf.helper._show_region_menu(e.clientX, e.clientY, r);
             });
-            this.wf.regions_speed[r.id] = 1.0;
+            if (typeof this.wf.regions_speed[r.id] !== "number") {
+                this.wf.regions_speed[r.id] = 1.0;
+            }
+            this.wf.helper._update_region_label(r);
             this.wf.helper._emit_regions();
             if (this.wf.focus_regions_mode) this.wf.helper._emit_time();
         });
 
         this.wf.reg.on('region-updated', (r) => {
+            this.wf.helper._update_region_label(r);
             this.wf.helper._emit_regions();
-            if (this.wf.current_region) {
+            if (this.wf.current_region && this.wf.current_region.id === r.id) {
                 this.wf.current_region = this.wf.helper._get_region_format(r);
+                this.wf.helper._emit_time();
+            } else if (this.wf.focus_regions_mode) {
+                this.wf.helper._emit_time();
             }
-            if (this.wf.focus_regions_mode) this.wf.helper._emit_time();
         });
 
         this.wf.reg.on('region-update-end', (r) => {
+            this.wf.helper._update_region_label(r);
             this.wf.helper._emit_regions();
-            if (this.wf.current_region) {
+            if (this.wf.current_region && this.wf.current_region.id === r.id) {
                 this.wf.current_region = this.wf.helper._get_region_format(r);
+                this.wf.helper._emit_time();
+            } else if (this.wf.focus_regions_mode) {
+                this.wf.helper._emit_time();
             }
-            if (this.wf.focus_regions_mode) this.wf.helper._emit_time();
         });
 
         this.wf.reg.on("region-clicked", (r, e) => {
@@ -331,9 +387,10 @@ class WaveformWaveSurferListener {
                     if (currentInterval && pos >= currentInterval.end - 0.01) {
                         this.wf.current_playing_region_index++;
                         if (this.wf.current_playing_region_index < this.wf.sorted_intervals.length) {
-                            const nextStart = this.wf.sorted_intervals[this.wf.current_playing_region_index].start;
+                            const nextRegion = this.wf.sorted_intervals[this.wf.current_playing_region_index];
                             this.wf.is_jumping_region = true;
-                            this.wf.ws.setTime(nextStart);
+                            this.wf.ws.setPlaybackRate(nextRegion.speed);
+                            this.wf.ws.setTime(nextRegion.start);
                             requestAnimationFrame(() => {
                                 this.wf.is_jumping_region = false;
                             });
@@ -463,7 +520,7 @@ class Waveform {
 
         if (this.focus_regions_mode) {
             this.helper._set_focus_region(undefined);
-            this.sorted_intervals = this.helper._get_merged_interval();
+            this.sorted_intervals = this.helper._get_sorted_regions_with_speed();
             if (this.sorted_intervals.length === 0) {
                 this.ws.setTime(0.0);
                 __play();
@@ -471,6 +528,7 @@ class Waveform {
             }
             this.current_playing_region_index = 0;
             this.is_jumping_region = true;
+            this.ws.setPlaybackRate(this.sorted_intervals[0].speed);
             this.ws.setTime(this.sorted_intervals[0].start);
             this.ws.play();
             requestAnimationFrame(() => {
@@ -507,6 +565,17 @@ class Waveform {
     }
 
     speed = (rate, preservePitch = true) => {
+        if (this.current_region) {
+            this.regions_speed[this.current_region.id] = rate;
+            this.current_region.speed = rate;
+            const reg = this.reg.getRegions().find((r) => r.id === this.current_region.id);
+            if (reg) {
+                this.helper._update_region_label(reg);
+            }
+            this.helper._emit_regions();
+            this.helper._emit_speed();
+            this.helper._emit_time();
+        }
         this.ws.setPlaybackRate(rate, preservePitch);
     }
 

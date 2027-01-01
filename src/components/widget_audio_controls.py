@@ -5,11 +5,11 @@ from src.utils.utils import (
     format_timecode,
     set_ignore_pointer,
     save_generated,
-    async_debounce,
 )
 from src.models.region import RegionSegment
 import src.core.state as state
 from collections.abc import Callable
+from typing import Any
 
 
 class AudioControls(ui.element):
@@ -27,6 +27,7 @@ class AudioControls(ui.element):
         video_class: str = ".video-prev",
         disable_regions_controls=False,
         load_regions: bool = True,
+        apply_speed: bool = True,
         on_enable_change: Callable[[bool], None] | None = None,
     ):
         super().__init__("div")
@@ -39,6 +40,7 @@ class AudioControls(ui.element):
         self.classes("w-full")
         self.switch: ui.checkbox | None = None
         self.waveform: Waveform | None = None
+        self.speed_input = None
 
         with self:
             with ui.row(align_items="center").classes("gap-0 pb-2"):
@@ -77,24 +79,7 @@ class AudioControls(ui.element):
                             .on("click", self.add_region)
                             .classes("text-lg" + self.action_btn_classes)
                         )
-                        with ui.row(align_items="center").classes(
-                            "gap-0 justify-start rounded-md border border-gray-500 px-1"
-                        ) as speed_btn:
-                            ui.icon("speed").classes("text-lg")
-                            self.speed_input = (
-                                ui.input(
-                                    value=str(self.transcribe.speed),
-                                    on_change=lambda e: self.on_speed_change(e.value), # type: ignore
-                                )
-                                .props(
-                                    f'dense borderless onwheel="this.blur()" step="0.01" type="number" hide-bottom-space input-class="text-xs font-mono text-gray-200 p-0 tabular-nums "'
-                                )
-                                .classes(
-                                    "premiere-input w-10 h-5 px-[2px] py-0 bg-transparent border border-transparent"
-                                )
-                            )
-                            self.speed_input.on("blur", self.on_speed_input_blur)
-                            self.speed_btn = speed_btn
+                        self.render_speed_input()
 
             wav_path = getattr(self.transcribe, target, "")
 
@@ -106,11 +91,13 @@ class AudioControls(ui.element):
                 video_class=self.video_class,
                 start_sec=self.transcribe.start_sec,
                 end_sec=self.transcribe.end_sec,
-                speed=self.transcribe.speed,
+                speed=self.transcribe.speed if apply_speed else 1.0,
                 on_play_change=self.on_play_change,
                 on_regions_change=self.on_regions_change,
                 on_time_change=self.on_time_change,
                 on_focus_regions_mode_change=self.on_focus_regions_mode_change,
+                on_speed_change=self.on_speed_change,
+                on_focus_region_change=self.on_focus_region_change,
             )
 
             ui.timer(0.1, lambda: self.waveform.load(), once=True)  # type: ignore
@@ -121,24 +108,52 @@ class AudioControls(ui.element):
                     set_ignore_pointer(self.controls_row, True)
                     set_ignore_pointer(self.waveform, True)
 
-    @async_debounce(0.5)
-    async def on_speed_change(self, e: str):
-        if len(e) == 0:
+    @ui.refreshable_method
+    def render_speed_input(self):
+        if self.waveform and self.waveform.current_region:
+            with ui.row(align_items="center").classes(
+                "gap-0 justify-start rounded-md border border-gray-500 px-1"
+            ) as speed_btn:
+                ui.icon("speed").classes("text-lg")
+                self.speed_input = (
+                    ui.input(
+                        value=str(self.waveform.current_region.get("speed", 1.0)),
+                        on_change=lambda e: self.set_speed(e.value),  # type: ignore
+                    )
+                    .props(
+                        f'dense borderless onwheel="this.blur()" step="0.01" type="number" hide-bottom-space input-class="text-xs font-mono text-gray-200 p-0 tabular-nums "'
+                    )
+                    .classes(
+                        "premiere-input w-10 h-5 px-[2px] py-0 bg-transparent border border-transparent"
+                    )
+                )
+                self.speed_input.on("blur", self.on_speed_input_blur)
+                self.speed_btn = speed_btn
+
+    def on_speed_change(self, speed: str | float, is_global: bool):
+        if len(str(speed)) == 0:
             return
-        self.transcribe.speed = float(e)
-        if self.waveform:
-            await self.waveform.set_speed(float(e), True)
-        save_generated(state.videos[self.transcribe.video_key].to_dict())
+        if self.speed_input != None:
+            self.speed_input.value = str(speed)
+
+    def on_focus_region_change(self, e: dict[str, Any] | None):
+        self.render_speed_input.refresh()
 
     def on_speed_input_blur(self, e):
         val = str(e.sender.value)
-        if len(val) == 0:
-            self.speed_input.value = str(self.transcribe.speed)
+        if len(val) == 0 and self.speed_input:
+            if self.waveform and self.waveform.current_region:
+                self.speed_input.value = str(
+                    self.waveform.current_region.get("speed", 1.0)
+                )
+            else:
+                self.speed_input.value = str(self.transcribe.speed)
             self.speed_input.update()
 
     def on_regions_change(self, regions: list[RegionSegment]):
         self.transcribe.regions = regions
         save_generated(state.videos[self.transcribe.video_key].to_dict())
+        self.update()
 
     def on_focus_regions_mode_change(self, mode):
         if self.waveform:
@@ -169,6 +184,12 @@ class AudioControls(ui.element):
     def on_play_change(self, value: bool):
         self.playpause_btn.name = "pause" if value else "play_arrow"
         self.playpause_btn.update()
+
+    async def set_speed(self, e: str):
+        if len(e) == 0:
+            return
+        if self.waveform:
+            await self.waveform.set_speed(float(e))
 
     async def play(self):
         if self.waveform:

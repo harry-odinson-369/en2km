@@ -9,6 +9,7 @@ import src.components.layout_audios as ap
 import src.components.layout_transcribes as ts
 import src.services.gen as gen
 from typing import Any
+from src.services.align import auto_create_regions
 
 refresh_text: Callable[[], Any] | None = None
 
@@ -152,6 +153,7 @@ class TextPreview(ui.element):
                 trans[tran.index].res_wav_path = None
                 if e.state == "done":
                     trans[tran.index].res_wav_path = e.data
+                    trans[tran.index].regions = auto_create_regions(trans[tran.index])
                     save_generated(video.to_dict())
                 ct = state.ct()
                 if ct and ct.index == tran.index:
