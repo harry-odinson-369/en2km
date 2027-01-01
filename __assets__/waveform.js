@@ -300,7 +300,7 @@ class WaveformRegionsListener {
 
         this.wf.reg.on("region-clicked", (r, e) => {
             e.stopPropagation();
-            if (!this.wf.focus_regions_mode) this.wf.helper._set_focus_region(r);
+            this.wf.helper._set_focus_region(r);
         });
 
         this.wf.reg.on("region-removed", (r) => {

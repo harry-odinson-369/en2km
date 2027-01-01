@@ -18,15 +18,12 @@ def warmup():
         output_dir=str(pathutils.get_default_output_dir()),
         use_autocast=True,
         output_format="WAV",
-        mdx_params={
-            "hop_length": 1024,
-            "segment_size": 256,
-            "overlap": 0.25,   # Fast overlap for dialogue/dubbing
-            "batch_size": 8,     # Processes 8 chunks in parallel on GPU
+        mdxc_params={
+            "batch_size": 2,
+            "overlap": 2,
         },
     )
-    separator.load_model(model_filename="UVR-MDX-NET-Inst_HQ_3.onnx")
-
+    separator.load_model(model_filename="model_bs_roformer_ep_317_sdr_12.9755.ckpt")
     return separator
 
 

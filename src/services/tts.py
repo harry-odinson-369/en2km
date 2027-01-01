@@ -34,12 +34,13 @@ def generate(
     prompt_wav: Optional[str | Path] = None,
 ):
     if model is None:
-        raise RuntimeError("warmup must be called before design!")
+        raise RuntimeError("warmup must be called before generate!")
 
     wav = model.generate(
         text=text,
         prompt_text=prompt_text,
         cfg_value=2.0 if cfg is None else cfg,
+        normalize=True,
         inference_timesteps=10 if infer_ts is None else infer_ts,
         reference_wav_path=pathutils.validate_file_path(ref_wav),
         prompt_wav_path=pathutils.validate_file_path(prompt_wav),

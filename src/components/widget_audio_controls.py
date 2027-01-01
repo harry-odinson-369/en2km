@@ -5,6 +5,7 @@ from src.utils.utils import (
     format_timecode,
     set_ignore_pointer,
     save_generated,
+    async_debounce
 )
 from src.models.region import RegionSegment
 import src.core.state as state
@@ -124,7 +125,7 @@ class AudioControls(ui.element):
                         f'dense borderless onwheel="this.blur()" step="0.01" type="number" hide-bottom-space input-class="text-xs font-mono text-gray-200 p-0 tabular-nums "'
                     )
                     .classes(
-                        "premiere-input w-10 h-5 px-[2px] py-0 bg-transparent border border-transparent"
+                        "premiere-input w-12 h-5 px-[2px] py-0 bg-transparent border border-transparent"
                     )
                 )
                 self.speed_input.on("blur", self.on_speed_input_blur)
@@ -134,7 +135,7 @@ class AudioControls(ui.element):
         if len(str(speed)) == 0:
             return
         if self.speed_input != None:
-            self.speed_input.value = str(speed)
+            self.speed_input.value = str(float(speed))
 
     def on_focus_region_change(self, e: dict[str, Any] | None):
         self.render_speed_input.refresh()
@@ -185,6 +186,7 @@ class AudioControls(ui.element):
         self.playpause_btn.name = "pause" if value else "play_arrow"
         self.playpause_btn.update()
 
+    @async_debounce(0.5)
     async def set_speed(self, e: str):
         if len(e) == 0:
             return
