@@ -28,7 +28,7 @@ def get_models_dir(model_name: Optional[str | Path] = None) -> Path:
 def get_tts_model_dir():
     return (
         get_models_dir()
-        / "voxcpm2"
+        / "tts"
         / "snapshots"
         / "7936080b41163874f38610f46f438e2c0757f9fd"
     )
@@ -41,9 +41,9 @@ def get_uvr_model_dir():
 def get_stt_model_dir():
     return (
         get_models_dir()
-        / "faster-whisper-large-v3-turbo"
+        / "stt"
         / "snapshots"
-        / "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+        / "edaa852ec7e145841d8ffdb056a99866b5f0a478"
     )
 
 
