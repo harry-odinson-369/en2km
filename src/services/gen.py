@@ -5,7 +5,7 @@ import src.services.tts as tts
 import src.core.state as state
 
 import src.utils.path as pathutils
-from typing import Optional, Any
+from typing import Optional
 from pathlib import Path
 from collections.abc import Callable
 import json
@@ -101,7 +101,7 @@ def _generate_khmer_audio(tran: Transcribe, event: EventCallback[str] | None = N
     vid = state.videos[tran.video_key]
     output = pathutils.get_output_dir(vid.path) / "res_wavs"
     output.mkdir(parents=True, exist_ok=True)
-    out_file = output / f"res_wav_{tran.index}.wav"
+    out_file = output / f"res_{tran.index}.wav"
     event_args = EventArgs[str](state="progress", step="Warming up TTS engine")
     call_event(event, event_args)
     tts.warmup()

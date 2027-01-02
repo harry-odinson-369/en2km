@@ -24,6 +24,27 @@ def warmup():
     return whisper
 
 
+def load_audio(audiofile: str | Path):
+    audio_path = pathutils.validate_file_path(audiofile)
+    if audio_path is None:
+        raise FileNotFoundError(f"File does not exist: {audiofile}")
+    with wave.open(str(audio_path), "rb") as wf:
+        sr = wf.getframerate()
+        channels = wf.getnchannels()
+        frames = wf.readframes(wf.getnframes())
+    audio_np = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+    if channels > 1:
+        audio_np = audio_np.reshape(-1, channels).mean(axis=1)
+    if sr != 16000:
+        vocals_16k = (
+            AudioSegment.from_wav(str(audio_path)).set_frame_rate(16000).set_channels(1)
+        )
+        audio_np = (
+            np.array(vocals_16k.get_array_of_samples(), dtype=np.float32) / 32768.0
+        )
+    return audio_np
+
+
 def transcribe(
     audiofile: str | Path,
     language: str = "en",
@@ -33,29 +54,8 @@ def transcribe(
 ):
     if whisper is None:
         raise RuntimeError("warmup must be called before transcribe!")
-
     audio_path = pathutils.validate_file_path(audiofile)
-
-    if audio_path is None:
-        raise FileNotFoundError(f"File does not exist: {audiofile}")
-
-    with wave.open(str(audio_path), "rb") as wf:
-        sr = wf.getframerate()
-        channels = wf.getnchannels()
-        frames = wf.readframes(wf.getnframes())
-
-    audio_np = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
-    if channels > 1:
-        audio_np = audio_np.reshape(-1, channels).mean(axis=1)
-
-    if sr != 16000:
-        vocals_16k = (
-            AudioSegment.from_wav(str(audio_path)).set_frame_rate(16000).set_channels(1)
-        )
-        audio_np = (
-            np.array(vocals_16k.get_array_of_samples(), dtype=np.float32) / 32768.0
-        )
-
+    audio_np = load_audio(audiofile)
     results, _ = whisper.transcribe(
         audio_np,
         language=language,

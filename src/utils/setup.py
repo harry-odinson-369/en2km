@@ -28,6 +28,7 @@ PACKAGES: dict[str, str | None] = {
     "pydub": "0.25.1",
     "audioread": "3.1.0",
     "pywebview": "6.2.1",
+    "av": "18.1.1",
     "audio-separator[gpu]": None,
     "nvidia-cublas-cu12": None,
     "nvidia-cudnn-cu12": None,

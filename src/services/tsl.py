@@ -1,34 +1,6 @@
-from google import genai
-from google.genai import types
-import os
 import json
-import time
-from pathlib import Path
 from src.models.transcribe import Transcribe
 from typing import Any
-
-API_KEY = os.getenv("GAI_API_KEY")
-MODEL = "gemini-4-hydrogen"
-
-TRANSCRIBE_PROMPT_TEXT = """Watch and listen to this movie clip carefully. For each spoken line:
-1. Identify the speaker (e.g., Speaker 1 - Young Man, Speaker 2 - Older Woman).
-2. Provide the exact timestamp (SS.SS).
-3. Describe their emotional delivery and vocal style (e.g., [Angry, shouting], [Soft, sad whisper], [Sarcastic]).
-4. Translate the English line into natural spoken Khmer matching that exact emotion.
-
-RESPONSE ONLY FOLLOWING THIS JSON ARRAY FORMAT:
-[
-   {
-       index: INDEX NUMBER
-       start_sec: SS.SS (SECONDS FORMAT),
-       end_sec: SS.SS (SECONDS FORMAT),
-       duration_sec: SS.SS (SECONDS FORMAT),
-       control: DELIVERY TEXT,
-       text: ENGLISH TEXT,
-       target: KHMER TEXT,
-   }
-]
-"""
 
 TRANSLATION_PROMPT_TEXT = """Translate each entry's [text] into natural spoken Khmer dubbing dialogue and place the Khmer translation in [target]. Respond ONLY with valid JSON in the exact input format, keeping all other fields unchanged.
 
@@ -47,8 +19,6 @@ Dubbing & Lip-Sync Timing Guidelines
    - Spell out all numbers, symbols, and abbreviations in spoken Khmer words.
    - Use spaces and commas strategically to mark natural breath pauses, and avoid parentheses, brackets, or stage notes inside [target].
 """
-
-client = genai.Client(api_key=API_KEY)
 
 
 def get_raw_transcribe_format(trans: dict[int, Transcribe], include_target=False):
@@ -71,45 +41,3 @@ def get_prompt(trans: str | dict[int, Transcribe]):
         return f'{TRANSLATION_PROMPT_TEXT}\n"{trans}"'
     raw = get_raw_transcribe_format(trans)
     return f'{TRANSLATION_PROMPT_TEXT}\n"{raw}"'
-
-
-def translate(trans: str | dict[int, Transcribe]):
-    text_content = get_prompt(trans)
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=[text_content],
-        config=types.GenerateContentConfig(
-            service_tier=types.ServiceTier.FLEX,
-            thinking_config=types.ThinkingConfig(
-                thinking_level=types.ThinkingLevel.LOW,
-            ),
-        ),
-    )
-    result = response.text
-    if result is None:
-        return None
-    return json.loads(result)
-
-
-def transcribe(file: str | Path):
-    video_file = client.files.upload(file=file)
-    while video_file.state.name == "PROCESSING":  # type: ignore
-        time.sleep(2)
-        video_file = client.files.get(name=video_file.name)  # type: ignore
-    if video_file.state.name == "FAILED":  # type: ignore
-        raise RuntimeError("Video processing failed.")
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=[video_file, TRANSCRIBE_PROMPT_TEXT],
-        config=types.GenerateContentConfig(
-            service_tier=types.ServiceTier.FLEX,
-            thinking_config=types.ThinkingConfig(
-                thinking_level=types.ThinkingLevel.LOW,
-            ),
-        ),
-    )
-    text = response.text
-    client.files.delete(name=video_file.name)  # type: ignore
-    if text is None:
-        return None
-    return json.loads(text)

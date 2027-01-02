@@ -19,6 +19,7 @@ def warmup(optimize: bool = False, load_denoiser: bool = False):
             str(pathutils.get_tts_model_dir()),
             optimize=optimize,
             load_denoiser=load_denoiser,
+            device="cuda",
         )
 
     return model
