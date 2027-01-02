@@ -1,7 +1,7 @@
 from typing import Any
 
 
-class RegionSegment:
+class Region:
     def __init__(self, id: str, start: float, end: float, speed: float = 1.0):
         self.id = id
         self.start = start
@@ -10,7 +10,7 @@ class RegionSegment:
 
     @staticmethod
     def parse(source: dict[str, Any]):
-        return RegionSegment(
+        return Region(
             id=source.get("id", ""),
             start=source.get("start", 0),
             end=source.get("end", 0),
@@ -32,5 +32,5 @@ class RegionSegment:
 def parse_regions(s: list[dict[str, Any]] = []):
     segs = []
     for k in s:
-        segs.append(RegionSegment.parse(k))
+        segs.append(Region.parse(k))
     return segs

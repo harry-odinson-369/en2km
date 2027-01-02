@@ -1,143 +1,159 @@
 from pathlib import Path
-import librosa
-import soundfile as sf
-from src.models.transcribe import Transcribe
-from src.models.region import RegionSegment
 import uuid
-from faster_whisper.vad import get_speech_timestamps, VadOptions
+import librosa
+import numpy as np
+import soundfile as sf
+from faster_whisper.vad import VadOptions, get_speech_timestamps
+from src.models.region import Region
+from src.models.transcribe import Transcribe
+
+
+def _refine_bounds_with_rms(
+    audio: np.ndarray,
+    sr: int,
+    vad_start: float | None,
+    vad_end: float | None,
+    hop_ms: float = 5.0,
+) -> tuple[float, float] | None:
+    """
+    Expands leading edge backward to catch soft consonants/whispers missed by VAD,
+    and trims trailing edge backward to strip dead air / flat tail silence.
+    """
+    hop = max(1, int(sr * (hop_ms / 1000.0)))
+    win = hop * 4  # 20ms sliding RMS window
+
+    if len(audio) < win:
+        return None
+
+    # Compute 5ms frame-by-frame RMS energy
+    padded = np.pad(audio, (win // 2, win // 2), mode="constant")
+    frames = librosa.util.frame(padded, frame_length=win, hop_length=hop)
+    rms = np.sqrt(np.mean(frames**2, axis=0))
+
+    peak_rms = float(np.max(rms))
+    if peak_rms < 1e-5:
+        return None
+
+    # Estimate background noise floor from the quietest 15% of frames
+    noise_floor = float(np.percentile(rms, 15))
+
+    # Dynamic thresholds: sensitive enough for soft leading consonants, strict enough to cut trailing air
+    lead_thresh = max(noise_floor * 2.5, peak_rms * 0.035)   # ~ -29 dB below peak
+    tail_thresh = max(noise_floor * 3.5, peak_rms * 0.055)   # ~ -25 dB below peak
+
+    num_frames = len(rms)
+
+    # 1. Determine anchor search range
+    if vad_start is not None and vad_end is not None:
+        start_f = min(num_frames - 1, max(0, int((vad_start * sr) / hop)))
+        end_f = min(num_frames - 1, max(0, int((vad_end * sr) / hop)))
+    else:
+        # Fallback for short whispers where VAD returned nothing: find peak frame
+        peak_f = int(np.argmax(rms))
+        start_f = peak_f
+        end_f = peak_f
+
+    # 2. Expand leading boundary BACKWARD from VAD start while speech energy is still present
+    # Allow up to 4 consecutive low-energy frames (20ms) for stop-consonant closures (like 'ម៉' / 'ក' / 'ត')
+    silent_run = 0
+    while start_f > 0:
+        if rms[start_f - 1] >= lead_thresh:
+            start_f -= 1
+            silent_run = 0
+        elif silent_run < 4:
+            start_f -= 1
+            silent_run += 1
+        else:
+            start_f += silent_run  # Step back to the last active frame
+            break
+
+    # 3. Trim trailing silence BACKWARD from VAD end (or file end) until solid vocal energy is hit
+    # Also check slightly past vad_end (up to 150ms) in case VAD cut off early, then trim back strictly
+    search_end_f = min(num_frames - 1, end_f + int(0.15 * sr / hop))
+    while search_end_f > start_f and rms[search_end_f] < tail_thresh:
+        search_end_f -= 1
+
+    final_start = (start_f * hop) / sr
+    final_end = ((search_end_f + 1) * hop) / sr
+    return final_start, final_end
+
 
 def auto_create_regions(
     t: Transcribe,
-    pad_sec: float = 0.04,
-    max_speed: float = 1.45,
-) -> list[RegionSegment]:
+    lead_pad_sec: float = 0.015,
+    tail_pad_sec: float = 0.020,
+    min_speed: float = 0.82,
+    max_speed: float = 1.32,
+) -> list[Region]:
     """
-    Uses Silero VAD (via faster-whisper) to detect ONLY human speech boundaries
-    in `t.res_wav_path` and sets speed to fit `t.duration_sec` if needed.
+    Smart hybrid VAD + RMS envelope region creator:
+    - Expands leading edge to catch soft Khmer syllables ("ម៉េច")
+    - Cuts off trailing flat silence
+    - Fits original English ref_wav duration within natural speed bounds
     """
     if not t.res_wav_path or not Path(t.res_wav_path).is_file():
         return []
 
-    target_dur = float(t.end_sec) - float(t.start_sec)
+    if t.ref_wav_path and Path(t.ref_wav_path).is_file():
+        target_dur = float(sf.info(str(t.ref_wav_path)).duration)
+    else:
+        target_dur = float(t.end_sec) - float(t.start_sec)
+
     if target_dur <= 0.05:
         return []
 
-    # 1. Load audio and resample to 16 kHz mono (required by Silero VAD)
     audio, sr = sf.read(str(t.res_wav_path), dtype="float32")
     if audio.ndim > 1:
         audio = audio.mean(axis=1)
     total_dur = len(audio) / sr
 
-    audio_16k = librosa.resample(audio, orig_sr=sr, target_sr=16000) if sr != 16000 else audio
+    audio_16k = (
+        librosa.resample(audio, orig_sr=sr, target_sr=16000)
+        if sr != 16000
+        else audio
+    )
 
-    # 2. Detect human speech intervals (ignores non-speech noise & dead air)
     speech_chunks = get_speech_timestamps(
         audio_16k,
         vad_options=VadOptions(
-            threshold=0.35,               # Sensitive enough for soft Khmer consonants
-            min_speech_duration_ms=80,    # Ignores tiny clicks < 80ms
-            min_silence_duration_ms=350,  # Keeps natural mid-word pauses intact
-            speech_pad_ms=40,             # 40ms safety buffer around words
+            threshold=0.30,
+            min_speech_duration_ms=60,
+            min_silence_duration_ms=300,
+            speech_pad_ms=0,
         ),
     )
 
-    if not speech_chunks:
+    # Ignore isolated tiny leading noise blips (< 150ms followed by >= 180ms silence)
+    if len(speech_chunks) > 1:
+        first_dur = (speech_chunks[0]["end"] - speech_chunks[0]["start"]) / 16000.0
+        gap_after = (speech_chunks[1]["start"] - speech_chunks[0]["end"]) / 16000.0
+        if first_dur < 0.15 and gap_after >= 0.18:
+            speech_chunks.pop(0)
+
+    vad_start = (speech_chunks[0]["start"] / 16000.0) if speech_chunks else None
+    vad_end = (speech_chunks[-1]["end"] / 16000.0) if speech_chunks else None
+
+    refined = _refine_bounds_with_rms(audio, sr, vad_start, vad_end)
+    if refined is None:
         t.speed = 1.0
         t.regions = []
         return []
 
-    # 3. Take the outer speech envelope (first spoken word start -> last spoken word end)
-    trim_start = max(0.0, (speech_chunks[0]["start"] / 16000.0) - pad_sec)
-    trim_end = min(total_dur, (speech_chunks[-1]["end"] / 16000.0) + pad_sec)
+    raw_start, raw_end = refined
+    trim_start = round(max(0.0, raw_start - lead_pad_sec), 4)
+    trim_end = round(min(total_dur, raw_end + tail_pad_sec), 4)
     speech_dur = max(0.05, trim_end - trim_start)
 
-    # 4. Calculate speed only if spoken audio exceeds target_dur
-    if speech_dur > target_dur:
-        speed = round(min(max_speed, speech_dur / target_dur), 2)
-    else:
-        speed = 1.0
+    raw_speed = speech_dur / target_dur
+    exact_speed = round(max(min_speed, min(max_speed, raw_speed)), 4)
 
-    region = RegionSegment(
+    region = Region(
         id=f"region-{uuid.uuid4().hex[:10]}",
-        start=round(trim_start, 4),
-        end=round(trim_end, 4),
-        speed=speed,
+        start=trim_start,
+        end=trim_end,
+        speed=exact_speed,
     )
 
     t.speed = 1.0
     t.regions = [region]
     return t.regions
-
-
-# def auto_create_regions(
-#     t: Transcribe,
-#     top_db: float = 18.0,
-#     pad_sec: float = 0.03,
-#     min_speed: float = 0.90,
-#     max_speed: float = 1.40,
-# ) -> list[RegionSegment]:
-#     """
-#     Detects non-silent speech intervals in `t.res_wav_path`, computes the speed
-#     needed to match `t.ref_wav_path`'s spoken duration, and assigns `t.regions`.
-#     Leaves `t.start_sec` and `t.end_sec` completely unchanged.
-#     """
-#     if not t.res_wav_path or not Path(t.res_wav_path).is_file():
-#         return []
-#     if not t.ref_wav_path or not Path(t.ref_wav_path).is_file():
-#         return []
-
-#     # 1. Measure active spoken duration of the original ref_wav (excluding silence)
-#     ref_y, ref_sr = sf.read(str(t.ref_wav_path), dtype="float32")
-#     if ref_y.ndim > 1:
-#         ref_y = ref_y.mean(axis=1)
-#     ref_trimmed, _ = librosa.effects.trim(ref_y, top_db=top_db)
-#     target_speech_dur = len(ref_trimmed) / ref_sr
-
-#     # 2. Find all non-silent speech intervals in the generated Khmer res_wav
-#     res_y, res_sr = sf.read(str(t.res_wav_path), dtype="float32")
-#     if res_y.ndim > 1:
-#         res_y = res_y.mean(axis=1)
-#     total_res_dur = len(res_y) / res_sr
-
-#     intervals = librosa.effects.split(
-#         res_y, top_db=top_db, frame_length=1024, hop_length=256
-#     )
-#     if len(intervals) == 0:
-#         return []
-
-#     # 3. Convert sample intervals to padded seconds and merge intervals that overlap
-#     pad_samples = int(pad_sec * res_sr)
-#     raw_bounds: list[list[float]] = []
-#     for s_idx, e_idx in intervals:
-#         s_sec = max(0.0, (int(s_idx) - pad_samples) / res_sr)
-#         e_sec = min(total_res_dur, (int(e_idx) + pad_samples) / res_sr)
-#         if raw_bounds and s_sec <= raw_bounds[-1][1]:
-#             raw_bounds[-1][1] = max(raw_bounds[-1][1], e_sec)
-#         else:
-#             raw_bounds.append([s_sec, e_sec])
-
-#     # 4. Calculate total Khmer speech duration across all detected regions
-#     total_tts_speech_dur = sum(e - s for s, e in raw_bounds)
-
-#     # 5. Compute speed so summed region duration matches target_speech_dur
-#     if target_speech_dur > 0.1 and total_tts_speech_dur > 0.1:
-#         speed = total_tts_speech_dur / target_speech_dur
-#         speed = round(max(min_speed, min(max_speed, speed)), 2)
-#     else:
-#         speed = 1.0
-
-#     # 6. Build RegionSegment list and attach to `t`
-#     regions = [
-#         RegionSegment(
-#             id=f"region-{uuid.uuid4().hex[:10]}",
-#             start=round(s, 4),
-#             end=round(e, 4),
-#             speed=speed,
-#         )
-#         for s, e in raw_bounds
-#         if (e - s) > 0.04
-#     ]
-
-#     t.speed = 1.0
-#     t.regions = regions
-#     return regions

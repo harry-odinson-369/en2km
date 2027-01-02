@@ -5,7 +5,7 @@ from src.services.file import to_url_path
 import json
 from src.js.loader import load_waveform_js
 from typing import Any
-from src.models.region import RegionSegment, parse_regions
+from src.models.region import Region, parse_regions
 
 
 def _get_detail(e: Any, n: str | None = None, d: Any | None = None):
@@ -22,11 +22,11 @@ class Waveform(ui.element):
         height: int = 84,
         start_sec: float | None = None,
         end_sec: float | None = None,
-        regions: list[RegionSegment] | None = None,
+        regions: list[Region] | None = None,
         speed: float = 1.0,
         load_regions: bool = True,
         video_class: str = ".video-prev",
-        on_regions_change: Callable[[list[RegionSegment]], Any] | None = None,
+        on_regions_change: Callable[[list[Region]], Any] | None = None,
         on_ready: Callable[[float], Any] | None = None,
         on_play_change: Callable[[bool], Any] | None = None,
         on_time_change: Callable[[float, float], Any] | None = None,
@@ -48,7 +48,7 @@ class Waveform(ui.element):
         self.is_playing = False
         self.current_time = 0.0
         self.total_time = 0.0
-        self.regions: list[RegionSegment] = regions or []
+        self.regions: list[Region] = regions or []
         self.load_cache = load_regions
         self.current_region: dict[str, Any] | None = None
 

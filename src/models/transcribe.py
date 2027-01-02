@@ -1,7 +1,7 @@
 from typing import Any
 import json
 from src.models.event import EventArgs
-from src.models.region import RegionSegment
+from src.models.region import Region
 
 
 class Transcribe:
@@ -16,7 +16,7 @@ class Transcribe:
     target: str
     video_key: str
     event: EventArgs[str] | None = None
-    regions: list[RegionSegment] = []
+    regions: list[Region] = []
     speed: float = 1.0
     enabled_text: bool = True
     enabled_target: bool = True
@@ -35,7 +35,7 @@ class Transcribe:
         target: str,
         video_key: str,
         event: EventArgs[str] | None = None,
-        regions: list[RegionSegment] = [],
+        regions: list[Region] = [],
         speed: float = 1.0,
         enabled_text: bool = True,
         enabled_target: bool = True,
@@ -77,13 +77,13 @@ class Transcribe:
             else max(0.0, end_sec - start_sec)
         )
 
-        regs: list[RegionSegment] = []
+        regs: list[Region] = []
 
         raw_regs = data.get("regions", None)
 
         if raw_regs is not None:
             for r in raw_regs:
-                regs.append(RegionSegment.parse(r))
+                regs.append(Region.parse(r))
 
         return Transcribe(
             index=int(data.get("index", 0)),

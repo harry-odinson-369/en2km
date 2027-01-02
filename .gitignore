@@ -3,3 +3,4 @@ __models__/
 __bin__/
 __pycache__/
 _output/
+__test/

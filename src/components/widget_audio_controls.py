@@ -7,7 +7,7 @@ from src.utils.utils import (
     save_generated,
     async_debounce
 )
-from src.models.region import RegionSegment
+from src.models.region import Region
 import src.core.state as state
 from collections.abc import Callable
 from typing import Any
@@ -151,7 +151,7 @@ class AudioControls(ui.element):
                 self.speed_input.value = str(self.transcribe.speed)
             self.speed_input.update()
 
-    def on_regions_change(self, regions: list[RegionSegment]):
+    def on_regions_change(self, regions: list[Region]):
         self.transcribe.regions = regions
         save_generated(state.videos[self.transcribe.video_key].to_dict())
         self.update()

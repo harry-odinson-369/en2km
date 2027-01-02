@@ -2,7 +2,7 @@ from pathlib import Path
 import uuid
 import numpy as np
 import soundfile as sf
-from src.models.transcribe import Transcribe, RegionSegment
+from src.models.transcribe import Transcribe, Region
 
 
 def auto_align_transcribe(
